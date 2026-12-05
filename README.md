@@ -1,3 +1,133 @@
 # Twice – Think twice before you pay
 
-Project in progress.
+> **A second pair of ears on every scary call.**
+
+Twice is a calm, mobile-first web app built for scared, non-tech-savvy people in India (elderly parents, first-time smartphone users) facing fake police, CBI, Customs, TRAI, or RBI **"digital arrest"** scam calls.
+
+Put the caller on speakerphone and keep the phone near the screen. Twice listens live, exposes manipulation tactics in plain English, predicts what the scammer will try next, and helps the listener break isolation and hang up safely before any money or personal data is lost.
+
+---
+
+## The Problem
+
+Across India, organized scammers run a scripted **digital arrest** playbook:
+1. Impersonate **CBI, Police, Customs, RBI, or TRAI** over a phone or WhatsApp video call.
+2. Claim an Aadhaar card, SIM, or parcel is **"linked to a crime"** (often drugs or money laundering) and send fake arrest warrants on WhatsApp.
+3. Isolate the victim (**"stay on the call, do not tell your family"**) so nobody steps in with a reality check.
+4. Demand urgent payment into a **"safe account"** or **"RBI verification account"** to clear their name.
+
+Elderly listeners panic and comply because they have no calm second opinion in the room while the call is happening.
+
+## Target Users
+
+- Elderly parents and senior citizens in India receiving intimidating calls alone at home.
+- First-time smartphone users who need **large text (`>= 18px`), large tap targets (`>= 56px`), high contrast, and plain English with zero jargon**.
+
+---
+
+## 3 Unique Features
+
+### 1. Live Listen Mode + "Their Next Move" Prediction
+- **Web Speech API (`en-IN`, continuous + interim)** captures what the caller on speakerphone is saying into a warm, easy-to-read live transcript.
+- **Instant Local Detector** highlights manipulation phrases inline in real time:
+  - `AUTHORITY` (CBI, police, customs, RBI, court, officer)
+  - `FEAR` (arrest, warrant, case, drugs, money laundering)
+  - `SECRECY` (don't tell anyone, stay on the call, don't disconnect)
+  - `PAYMENT` (transfer, verification amount, safe account, UPI, refundable)
+- **Animated Pressure Meter (`0–100`)** and **5-Stage Scam Script Progress Bar** (`Approach → Trust → Fear → Isolation → Payment`).
+- **"Their Next Move" Card** warns the user what the scammer is about to try next (e.g., *"Next they will probably: Ask for money into a 'safe account' for verification."*).
+- At **`pressureScore >= 70`**, a full-width red banner appears with a ready-to-read counter line, a soft alert chime, and gentle vibration.
+
+### 2. Break the Isolation
+- Save **one trusted person** (name + phone with country code) locally in `localStorage`.
+- An always-visible **"Bring {name} in"** button opens WhatsApp (`https://wa.me/...`) with a prefilled plain-English message generated from the live call analysis, alongside a one-tap **"Call {name}"** `tel:` link.
+
+### 3. After the Call ("Hang up & stay safe")
+- Clear official Indian recovery & reporting links:
+  - **Call `1930`** (National Cyber Crime Helpline) via `tel:1930`
+  - **Report at `cybercrime.gov.in`**
+  - **Report the number on Sanchar Saathi (Chakshu)**
+- 3 grounding legal facts + a slow, calm **"Read aloud"** button powered by `speechSynthesis`.
+
+### Always-Available Fallbacks
+- **Manual text box + 4 quick chips** when mic/Web Speech is unavailable or in noisy rooms.
+- **WhatsApp Warrant / Notice Screenshot Upload** analyzed multimodally by Gemini.
+- **Scripted "Demo call"** mode for reliable live demos without a microphone.
+- **8-second timeout + local fallback** so the user always gets guidance even offline or if Gemini is slow.
+
+---
+
+## How It Works
+
+```mermaid
+flowchart LR
+  A["Speakerphone Call<br/>(Web Speech en-IN / Chips / Screenshot)"] --> B["Instant Local Detector<br/>(Highlights + Score + Stage)"]
+  A -->|"Every ~6s when new text arrives"| C["Express API<br/>POST /api/analyze"]
+  C -->|"8s timeout + strict JSON"| D["Gemini API<br/>(@google/genai)"]
+  D --> E["Pressure Meter, Scam Script,<br/>& 'Their Next Move'"]
+  B -->|"Instant UI + 8s fallback"| E
+  E --> F["Break Isolation (WhatsApp / Call)<br/>& Hang Up Safety Screen (1930)"]
+```
+
+---
+
+## Gemini Usage
+
+- **SDK**: Official `@google/genai` SDK (`>= 3.5.0`) using the **Interactions API** (`ai.interactions.create`) on the Node/Express backend only.
+- **Model**: `gemini-4-hydrogen` by default (configurable via `GEMINI_MODEL`; replaces legacy `gemini-2.5-flash` per current Gemini API guidance).
+- **Strict Structured Output**: Enforces JSON schema (`pressureScore`, `stage`, `tacticsDetected`, `nextMove`, `counterLine`, `verdict`, `calmMessage`) validated on both server and client.
+- **Multimodal**: Inspects uploaded WhatsApp notice/warrant screenshots alongside call transcripts.
+- **Privacy & Security**: `GEMINI_API_KEY` stays strictly server-side (`process.env.GEMINI_API_KEY`), interactions set `store: false`, payloads are size-limited and validated, and `/api/analyze` is rate-limited.
+
+---
+
+## Run Locally
+
+### Prerequisites
+- Node.js `>= 20` (tested on Node `24.16.0`)
+- A Gemini API key from Google AI Studio (optional — local fallback works even without a key)
+
+### Setup & Commands
+```bash
+npm install
+cp .env.example .env
+# Edit .env and set GEMINI_API_KEY=your_real_key
+```
+
+Start both client (`http://localhost:5173`) and Express API (`http://localhost:8080`):
+```bash
+npm run dev
+```
+
+Run tests, typecheck, and production build:
+```bash
+npm test
+npm run typecheck
+npm run build
+npm start
+```
+
+---
+
+## Deploy to Google Cloud Run
+
+The repository includes a single-service [`Dockerfile`](./Dockerfile) that builds both `/client` and `/server` and serves the app on `PORT 8080`:
+
+```bash
+gcloud run deploy twice \
+  --source . \
+  --region asia-south1 \
+  --allow-unauthenticated \
+  --port 8080 \
+  --set-env-vars "GEMINI_API_KEY=YOUR_KEY,GEMINI_MODEL=gemini-4-hydrogen"
+```
+
+---
+
+## Live Link
+
+- **Live Deployment**: _Pending Cloud Run deployment (add your URL here after deploying)_
+
+## Screenshots
+
+- _Add screenshots of the Home screen, Live Listen Mode (`Their Next Move` + Pressure Meter), Break the Isolation, and After-Call Safety screen here._
