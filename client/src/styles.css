@@ -664,6 +664,146 @@ a {
   color: var(--text-light);
 }
 
+/* Break the Isolation */
+.isolation-card {
+  border-color: rgba(34, 197, 94, 0.45);
+  background: linear-gradient(150deg, #102a3b 0%, #112240 100%);
+}
+
+.isolation-header,
+.isolation-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.isolation-header .card-title {
+  margin-bottom: 0;
+}
+
+.isolation-copy {
+  margin-bottom: 0;
+  color: var(--text-muted);
+  max-width: 44ch;
+}
+
+.isolation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.85rem;
+}
+
+.btn-whatsapp {
+  background: #22c55e;
+  color: #052010;
+  flex: 1 1 240px;
+}
+
+.btn-whatsapp:hover {
+  background: #4ade80;
+}
+
+.btn-compact {
+  min-height: 56px;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.9rem;
+}
+
+.isolation-preview {
+  margin-top: 0.75rem;
+  margin-bottom: 0;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+/* Native Settings Dialog */
+.settings-dialog {
+  width: min(540px, calc(100vw - 2rem));
+  border: 2px solid var(--border-navy);
+  border-radius: 22px;
+  background: var(--bg-navy-elevated);
+  color: var(--text-light);
+  padding: 1.5rem;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+.settings-dialog::backdrop {
+  background: rgba(3, 8, 18, 0.76);
+  backdrop-filter: blur(3px);
+}
+
+.dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.dialog-title {
+  font-size: 1.3rem;
+  margin-bottom: 0;
+}
+
+.dialog-close-btn {
+  min-height: 56px;
+}
+
+.dialog-intro {
+  color: var(--text-muted);
+  margin-bottom: 1rem;
+}
+
+.dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.field-label {
+  font-weight: 700;
+}
+
+.field-hint {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  margin-bottom: 0;
+}
+
+.field-input {
+  min-height: 56px;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  border: 2px solid var(--border-navy);
+  background: #081224;
+  color: var(--text-light);
+}
+
+.field-error {
+  background: rgba(220, 38, 38, 0.2);
+  border: 1px solid #f87171;
+  color: #fecaca;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  margin: 0;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+}
+
 .visually-hidden:where(:not(:focus-within, :active)) {
   position: absolute !important;
   clip-path: inset(50%) !important;

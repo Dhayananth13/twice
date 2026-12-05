@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { analyzeLocally } from '@shared/detector';
-import type { AnalysisResult } from '@shared/types';
+import type { AnalysisResult, TrustedContact } from '@shared/types';
 import { analyzeCall } from './lib/analyzeClient';
 import { triggerScamAlertFeedback } from './lib/audioAlert';
 import {
@@ -8,10 +8,17 @@ import {
   isSpeechRecognitionSupported,
   type SpeechRecognitionLike,
 } from './lib/speech';
+import {
+  clearTrustedContact,
+  loadTrustedContact,
+  saveTrustedContact,
+} from './lib/trustedContact';
+import { BreakIsolationBar } from './components/BreakIsolationBar';
 import { NextMoveCard } from './components/NextMoveCard';
 import { PressureGauge } from './components/PressureGauge';
 import { ScamScriptBar } from './components/ScamScriptBar';
 import { TranscriptCard } from './components/TranscriptCard';
+import { TrustedContactDialog } from './components/TrustedContactDialog';
 
 type Screen = 'home' | 'listen';
 
@@ -29,6 +36,11 @@ export function App() {
     'gemini' | 'fallback' | 'local'
   >('local');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+
+  const [trustedContact, setTrustedContact] = useState<TrustedContact | null>(
+    () => loadTrustedContact(),
+  );
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const shouldKeepListeningRef = useRef(false);
@@ -48,7 +60,6 @@ export function App() {
     [combinedTranscript],
   );
 
-  // Use the latest AI analysis when available; boost score/stage if local detector spotted newer escalation.
   const activeAnalysis: AnalysisResult = useMemo(() => {
     if (!aiAnalysis) return localAnalysis;
     const score = Math.max(aiAnalysis.pressureScore, localAnalysis.pressureScore);
@@ -219,6 +230,16 @@ export function App() {
     setScreen('home');
   }, [stopListening]);
 
+  const handleSaveContact = useCallback((contact: TrustedContact) => {
+    saveTrustedContact(contact);
+    setTrustedContact(contact);
+  }, []);
+
+  const handleClearContact = useCallback(() => {
+    clearTrustedContact();
+    setTrustedContact(null);
+  }, []);
+
   useEffect(() => {
     if (activeAnalysis.pressureScore >= 70 && !alertFiredRef.current) {
       alertFiredRef.current = true;
@@ -260,6 +281,16 @@ export function App() {
               A second pair of ears on every scary call
             </span>
           </div>
+        </div>
+
+        <div className="header-actions">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setSettingsOpen(true)}
+          >
+            {trustedContact ? `Trusted: ${trustedContact.name}` : 'Trusted person'}
+          </button>
         </div>
       </header>
 
@@ -365,6 +396,13 @@ export function App() {
               </div>
             ) : null}
 
+            <BreakIsolationBar
+              contact={trustedContact}
+              analysis={activeAnalysis}
+              transcript={combinedTranscript}
+              onOpenSettings={() => setSettingsOpen(true)}
+            />
+
             <div className="dashboard-grid">
               <PressureGauge
                 score={activeAnalysis.pressureScore}
@@ -391,6 +429,14 @@ export function App() {
           </div>
         )}
       </main>
+
+      <TrustedContactDialog
+        open={settingsOpen}
+        initialContact={trustedContact}
+        onSave={handleSaveContact}
+        onClear={handleClearContact}
+        onClose={() => setSettingsOpen(false)}
+      />
     </div>
   );
 }
