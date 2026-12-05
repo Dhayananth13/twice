@@ -38,6 +38,7 @@ import { TranscriptCard } from './components/TranscriptCard';
 import { TrustedContactDialog } from './components/TrustedContactDialog';
 
 type Screen = 'home' | 'listen' | 'after';
+type AnalysisMode = 'listen' | 'message';
 
 interface AiSnapshot {
   result: AnalysisResult;
@@ -52,6 +53,7 @@ const DEMO_STEP_MS = 2400;
 
 export function App() {
   const [screen, setScreen] = useState<Screen>('home');
+  const [analysisMode, setAnalysisMode] = useState<AnalysisMode>('listen');
   const [isListening, setIsListening] = useState(false);
   const [isDemoRunning, setIsDemoRunning] = useState(false);
   const [finalTranscript, setFinalTranscript] = useState('');
@@ -491,6 +493,7 @@ export function App() {
     alertFiredRef.current = false;
     lastSentTranscriptRef.current = '';
     setAiSnapshot(null);
+    setAnalysisMode('listen');
     setScreen('listen');
     if (speechSupported) {
       startRecognition();
@@ -500,6 +503,24 @@ export function App() {
       );
     }
   }, [cancelTwiceSpeak, speechSupported, startRecognition, stopDemoTimerOnly]);
+
+  const handleStartMessageCheck = useCallback(() => {
+    cancelTwiceSpeak();
+    stopListeningHardwareOnly();
+    stopDemoTimerOnly();
+    inFlightControllerRef.current?.abort();
+    inFlightControllerRef.current = null;
+    sessionIdRef.current += 1;
+    alertFiredRef.current = false;
+    lastSentTranscriptRef.current = '';
+    combinedTranscriptRef.current = '';
+    setFinalTranscript('');
+    setInterimTranscript('');
+    setAiSnapshot(null);
+    setMicMessage(null);
+    setAnalysisMode('message');
+    setScreen('listen');
+  }, [cancelTwiceSpeak, stopDemoTimerOnly, stopListeningHardwareOnly]);
 
   const handleStartDemoCall = useCallback(() => {
     cancelTwiceSpeak();
@@ -516,6 +537,7 @@ export function App() {
     let accumulated = DEMO_CALL_LINES[0];
     combinedTranscriptRef.current = accumulated;
     setFinalTranscript(accumulated);
+    setAnalysisMode('listen');
     setScreen('listen');
     setIsDemoRunning(true);
 
@@ -719,13 +741,23 @@ export function App() {
               fake &ldquo;digital arrest&rdquo; scam script.
             </p>
 
-            <button
-              type="button"
-              className="btn hero-listen-btn"
-              onClick={handleStartListenMode}
-            >
-              Listen to my call
-            </button>
+            <div className="hero-primary-actions">
+              <button
+                type="button"
+                className="btn hero-listen-btn"
+                onClick={handleStartListenMode}
+              >
+                Listen to my call
+              </button>
+
+              <button
+                type="button"
+                className="btn btn-secondary hero-message-btn"
+                onClick={handleStartMessageCheck}
+              >
+                Check a message or link
+              </button>
+            </div>
 
             <p className="hero-helper">
               Put the caller on speaker and keep the phone near this screen.
@@ -767,7 +799,22 @@ export function App() {
           />
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <h1 className="visually-hidden">Twice Live Call Shield</h1>
+            <h1 className="visually-hidden">
+              {analysisMode === 'message'
+                ? 'Twice Message and Screenshot Check'
+                : 'Twice Live Call Shield'}
+            </h1>
+
+            {analysisMode === 'message' ? (
+              <FallbacksPanel
+                mode="message"
+                autoFocus
+                onAddPhrase={handleAddManualPhrase}
+                onAnalyzeScreenshot={handleAnalyzeScreenshot}
+                isAnalyzingImage={isAnalyzingImage}
+                micUnavailable={micUnavailable}
+              />
+            ) : null}
 
             {showAlertBanner ? (
               <div className="scam-banner" role="alert">
@@ -810,17 +857,23 @@ export function App() {
             <div className="listen-topbar">
               <div className="listen-status" aria-live="polite">
                 <span
-                  className={`mic-dot ${isListening || isDemoRunning ? 'active' : ''}`}
+                  className={`mic-dot ${
+                    analysisMode === 'listen' && (isListening || isDemoRunning)
+                      ? 'active'
+                      : ''
+                  }`}
                   aria-hidden="true"
                 />
                 <span>
-                  {twiceSpeakState === 'speaking'
-                    ? 'Mic paused while Twice speaks…'
-                    : isDemoRunning
-                      ? 'Playing demo scam call…'
-                      : isListening
-                        ? `Listening live (${languagePrefs.callerLanguage})`
-                        : 'Microphone paused'}
+                  {analysisMode === 'message'
+                    ? 'Checking a message or link (mic off)'
+                    : twiceSpeakState === 'speaking'
+                      ? 'Mic paused while Twice speaks…'
+                      : isDemoRunning
+                        ? 'Playing demo scam call…'
+                        : isListening
+                          ? `Listening live (${languagePrefs.callerLanguage})`
+                          : 'Microphone paused'}
                 </span>
               </div>
 
@@ -838,41 +891,45 @@ export function App() {
               />
 
               <div className="listen-controls">
-                {isDemoRunning ? (
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => stopDemo()}
-                  >
-                    Stop demo
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={handleStartDemoCall}
-                  >
-                    Demo call
-                  </button>
-                )}
+                {analysisMode === 'listen' ? (
+                  <>
+                    {isDemoRunning ? (
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={() => stopDemo()}
+                      >
+                        Stop demo
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={handleStartDemoCall}
+                      >
+                        Demo call
+                      </button>
+                    )}
 
-                {isListening ? (
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={stopListening}
-                  >
-                    Pause mic
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => startRecognition()}
-                  >
-                    Use mic
-                  </button>
-                )}
+                    {isListening ? (
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={stopListening}
+                      >
+                        Pause mic
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => startRecognition()}
+                      >
+                        Use mic
+                      </button>
+                    )}
+                  </>
+                ) : null}
 
                 <button
                   type="button"
@@ -884,7 +941,7 @@ export function App() {
               </div>
             </div>
 
-            {micMessage ? (
+            {analysisMode === 'listen' && micMessage ? (
               <div className="mic-error-box" role="status">
                 {micMessage}
               </div>
@@ -919,15 +976,20 @@ export function App() {
             <TranscriptCard
               finalTranscript={finalTranscript}
               interimTranscript={interimTranscript}
-              isListening={isListening || isDemoRunning}
+              isListening={
+                analysisMode === 'listen' && (isListening || isDemoRunning)
+              }
             />
 
-            <FallbacksPanel
-              onAddPhrase={handleAddManualPhrase}
-              onAnalyzeScreenshot={handleAnalyzeScreenshot}
-              isAnalyzingImage={isAnalyzingImage}
-              micUnavailable={micUnavailable}
-            />
+            {analysisMode === 'listen' ? (
+              <FallbacksPanel
+                mode="listen"
+                onAddPhrase={handleAddManualPhrase}
+                onAnalyzeScreenshot={handleAnalyzeScreenshot}
+                isAnalyzingImage={isAnalyzingImage}
+                micUnavailable={micUnavailable}
+              />
+            ) : null}
           </div>
         )}
       </main>

@@ -318,6 +318,13 @@ a {
   margin-bottom: 0;
 }
 
+.hero-primary-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 100%;
+}
+
 .hero-listen-btn {
   width: 100%;
   min-height: 68px;
@@ -333,6 +340,31 @@ a {
 
 .hero-listen-btn:hover {
   background: linear-gradient(135deg, #76b2d7 0%, #b5d8d3 65%, #97d180 100%);
+}
+
+.hero-message-btn {
+  width: 100%;
+  min-height: 64px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  border-radius: 999px;
+  border-color: rgba(162, 197, 192, 0.45);
+  background: rgba(98, 158, 195, 0.14);
+}
+
+.hero-message-btn:hover {
+  background: rgba(98, 158, 195, 0.24);
+  border-color: var(--mint);
+}
+
+.btn-check-it {
+  min-height: 62px;
+  font-size: 1.12rem;
+}
+
+.message-chips-grid {
+  margin-top: 1rem;
+  margin-bottom: 0;
 }
 
 .hero-helper {
