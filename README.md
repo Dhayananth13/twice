@@ -1,3 +1,3 @@
-# Fraud Shield – PromptWars x Quad AI
+# Twice – Think twice before you pay
 
 Project in progress.
