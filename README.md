@@ -126,13 +126,24 @@ Start both client (`http://localhost:5173`) and Express API (`http://localhost:8
 npm run dev
 ```
 
-Run tests, typecheck, and production build:
+Run tests, coverage, typecheck, and production build:
 ```bash
 npm test
+npm run test:coverage
 npm run typecheck
 npm run build
 npm start
 ```
+
+### Coverage Summary (`npm run test:coverage`)
+`6` test files (`41` tests passing): unit tests (`detector`, `validation`, `trustedContact`, `languages`, `Let Twice speak`), API integration tests (`supertest`), React UI tests (`@testing-library/react` + `jsdom`), and accessibility audits (`vitest-axe`).
+
+| Scope | Statements / Lines | Branches | Functions |
+|---|---:|---:|---:|
+| **All files** | **72.88%** | **70.87%** | **75.00%** |
+| `shared/` | 96.31% | 87.57% | 100.00% |
+| `server/src/` | 72.07% | 48.64% | 66.66% |
+| `client/src/components/` | 71.69% | 78.50% | 68.18% |
 
 ---
 
