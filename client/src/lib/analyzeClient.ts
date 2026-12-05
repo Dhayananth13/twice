@@ -2,14 +2,28 @@ import { analyzeLocally } from '@shared/detector';
 import type { AnalyzeApiResponse } from '@shared/types';
 import { parseAndValidateAnalysisResult } from '@shared/validation';
 
-const CLIENT_TIMEOUT_MS = 8000;
+const CLIENT_TIMEOUT_MS = 12_000;
 
 export async function analyzeCall(params: {
   transcript: string;
   image?: string;
+  signal?: AbortSignal;
 }): Promise<AnalyzeApiResponse> {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), CLIENT_TIMEOUT_MS);
+  let timedOut = false;
+
+  const onParentAbort = () => controller.abort();
+  if (params.signal) {
+    if (params.signal.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    params.signal.addEventListener('abort', onParentAbort, { once: true });
+  }
+
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, CLIENT_TIMEOUT_MS);
 
   try {
     const response = await fetch('/api/analyze', {
@@ -37,12 +51,17 @@ export async function analyzeCall(params: {
       source: json.source === 'gemini' ? 'gemini' : 'fallback',
       model: typeof json.model === 'string' ? json.model : undefined,
     };
-  } catch {
+  } catch (err) {
+    // If aborted by caller (superseded/reset), rethrow so caller ignores stale result.
+    if (!timedOut && params.signal?.aborted) {
+      throw err;
+    }
     return {
       ...analyzeLocally(params.transcript),
       source: 'fallback',
     };
   } finally {
     clearTimeout(timeoutId);
+    params.signal?.removeEventListener('abort', onParentAbort);
   }
 }

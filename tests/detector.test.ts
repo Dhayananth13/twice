@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   analyzeLocally,
   determineStage,
+  mergeAnalysisResults,
   tokenizeTranscript,
 } from '../shared/detector.js';
-import type { TacticCategory } from '../shared/types.js';
+import type { AnalysisResult, TacticCategory } from '../shared/types.js';
+import { buildWhatsAppAlertMessage } from '../client/src/lib/trustedContact.js';
 
 describe('tokenizeTranscript', () => {
   it('highlights all four tactic categories inline while keeping original spacing', () => {
@@ -103,5 +105,71 @@ describe('analyzeLocally', () => {
     expect(result.stage).toBe('isolation');
     expect(result.pressureScore).toBeGreaterThanOrEqual(70);
     expect(result.verdict).toBe('scam');
+  });
+});
+
+describe('mergeAnalysisResults', () => {
+  const baseLocal: AnalysisResult = {
+    pressureScore: 82,
+    stage: 'isolation',
+    tacticsDetected: ['Secrecy & isolation'],
+    nextMove: 'They will ask for money into a "safe account" for verification.',
+    counterLine: 'I am hanging up now and calling 1930 and my family.',
+    verdict: 'scam',
+    calmMessage: 'No real police asks you to hide a call from family.',
+  };
+
+  it('returns local analysis when AI analysis is null', () => {
+    expect(mergeAnalysisResults(baseLocal, null)).toEqual(baseLocal);
+  });
+
+  it('uses local stage and local nextMove when local stage is further along the script', () => {
+    const olderStageAi: AnalysisResult = {
+      pressureScore: 55,
+      stage: 'fear',
+      tacticsDetected: ['Fear & threat tactics'],
+      nextMove: 'AI older prediction about isolation',
+      counterLine: 'AI counter line',
+      verdict: 'suspicious',
+      calmMessage: 'AI calm message',
+    };
+
+    const merged = mergeAnalysisResults(baseLocal, olderStageAi);
+    expect(merged.stage).toBe('isolation');
+    expect(merged.nextMove).toBe(baseLocal.nextMove);
+    expect(merged.pressureScore).toBe(82);
+    expect(merged.verdict).toBe('scam');
+  });
+
+  it('keeps AI stage and AI nextMove when AI stage is equal or further along', () => {
+    const furtherAi: AnalysisResult = {
+      pressureScore: 92,
+      stage: 'payment',
+      tacticsDetected: ['Payment demand'],
+      nextMove: 'They will pressure you to send UPI immediately.',
+      counterLine: 'I will not send any money. Goodbye.',
+      verdict: 'scam',
+      calmMessage: 'Hang up safely now.',
+    };
+
+    const merged = mergeAnalysisResults(baseLocal, furtherAi);
+    expect(merged.stage).toBe('payment');
+    expect(merged.nextMove).toBe(furtherAi.nextMove);
+    expect(merged.pressureScore).toBe(92);
+    expect(merged.counterLine).toBe(furtherAi.counterLine);
+  });
+});
+
+describe('buildWhatsAppAlertMessage', () => {
+  it('never repeats "they" when joining payment and secrecy details', () => {
+    const transcript =
+      "This is CBI. Transfer money now and don't tell anyone.";
+    const analysis = analyzeLocally(transcript);
+    const msg = buildWhatsAppAlertMessage(analysis, transcript);
+
+    expect(msg).toBe(
+      "I'm on a call from someone claiming to be CBI. They want money and told me not to tell anyone. Please call me now.",
+    );
+    expect(msg.toLowerCase()).not.toContain('they they');
   });
 });

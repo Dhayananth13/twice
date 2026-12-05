@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { analyzeLocally } from '@shared/detector';
+import { analyzeLocally, mergeAnalysisResults } from '@shared/detector';
 import type { AnalysisResult, TrustedContact } from '@shared/types';
 import { analyzeCall } from './lib/analyzeClient';
 import { triggerScamAlertFeedback } from './lib/audioAlert';
@@ -25,6 +25,13 @@ import { TrustedContactDialog } from './components/TrustedContactDialog';
 
 type Screen = 'home' | 'listen' | 'after';
 
+interface AiSnapshot {
+  result: AnalysisResult;
+  source: 'gemini' | 'fallback';
+  transcript: string;
+  hasImage: boolean;
+}
+
 const ANALYZE_INTERVAL_MS = 6000;
 const DEMO_STEP_MS = 2400;
 
@@ -36,10 +43,7 @@ export function App() {
   const [interimTranscript, setInterimTranscript] = useState('');
   const [micMessage, setMicMessage] = useState<string | null>(null);
 
-  const [aiAnalysis, setAiAnalysis] = useState<AnalysisResult | null>(null);
-  const [analysisSource, setAnalysisSource] = useState<
-    'gemini' | 'fallback' | 'local'
-  >('local');
+  const [aiSnapshot, setAiSnapshot] = useState<AiSnapshot | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isAnalyzingImage, setIsAnalyzingImage] = useState(false);
 
@@ -53,7 +57,8 @@ export function App() {
   const demoTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const alertFiredRef = useRef(false);
   const lastSentTranscriptRef = useRef('');
-  const inFlightRef = useRef(false);
+  const inFlightControllerRef = useRef<AbortController | null>(null);
+  const requestIdRef = useRef(0);
   const sessionIdRef = useRef(0);
 
   const speechSupported = useMemo(() => isSpeechRecognitionSupported(), []);
@@ -67,47 +72,82 @@ export function App() {
     [combinedTranscript],
   );
 
+  // Ignore any AI result computed on an older transcript than the current one.
+  const currentAiResult = useMemo(() => {
+    if (!aiSnapshot) return null;
+    if (aiSnapshot.transcript !== combinedTranscript) return null;
+    return aiSnapshot;
+  }, [aiSnapshot, combinedTranscript]);
+
   const activeAnalysis: AnalysisResult = useMemo(() => {
-    if (!aiAnalysis) return localAnalysis;
-    const score = Math.max(aiAnalysis.pressureScore, localAnalysis.pressureScore);
-    return {
-      ...aiAnalysis,
-      pressureScore: score,
-      verdict:
-        score >= 70
-          ? 'scam'
-          : aiAnalysis.verdict === 'unclear' && localAnalysis.verdict !== 'unclear'
-            ? localAnalysis.verdict
-            : aiAnalysis.verdict,
-    };
-  }, [aiAnalysis, localAnalysis]);
+    return mergeAnalysisResults(localAnalysis, currentAiResult?.result ?? null);
+  }, [localAnalysis, currentAiResult]);
+
+  const analysisSource: 'gemini' | 'fallback' | 'local' = currentAiResult
+    ? currentAiResult.source
+    : 'fallback';
 
   const combinedTranscriptRef = useRef(combinedTranscript);
   combinedTranscriptRef.current = combinedTranscript;
 
   const runServerAnalysis = useCallback(
-    async (transcriptText: string, image?: string) => {
+    async (
+      transcriptText: string,
+      options?: { image?: string; force?: boolean },
+    ) => {
       const trimmed = transcriptText.trim();
-      if (!trimmed && !image) return;
-      if (!image && inFlightRef.current) return;
+      const hasImage = Boolean(options?.image);
+      if (!trimmed && !hasImage) return;
+
+      if (!options?.force && inFlightControllerRef.current) {
+        return;
+      }
+
+      if (options?.force && inFlightControllerRef.current) {
+        inFlightControllerRef.current.abort();
+        inFlightControllerRef.current = null;
+      }
+
+      const controller = new AbortController();
+      inFlightControllerRef.current = controller;
 
       const sessionAtStart = sessionIdRef.current;
-      if (!image) {
-        inFlightRef.current = true;
+      const myRequestId = ++requestIdRef.current;
+      if (!hasImage) {
         lastSentTranscriptRef.current = trimmed;
       }
       setIsAnalyzing(true);
 
       try {
-        const result = await analyzeCall({ transcript: trimmed, image });
+        const result = await analyzeCall({
+          transcript: trimmed,
+          image: options?.image,
+          signal: controller.signal,
+        });
+
         if (sessionIdRef.current !== sessionAtStart) return;
-        setAiAnalysis(result);
-        setAnalysisSource(result.source);
-      } finally {
-        if (!image) {
-          inFlightRef.current = false;
+        if (requestIdRef.current !== myRequestId) return;
+
+        // Ignore stale AI result if transcript changed while request was in flight.
+        if (trimmed !== combinedTranscriptRef.current.trim()) return;
+
+        setAiSnapshot({
+          result,
+          source: result.source,
+          transcript: trimmed,
+          hasImage,
+        });
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
         }
-        setIsAnalyzing(false);
+      } finally {
+        if (inFlightControllerRef.current === controller) {
+          inFlightControllerRef.current = null;
+        }
+        if (requestIdRef.current === myRequestId) {
+          setIsAnalyzing(false);
+        }
       }
     },
     [],
@@ -126,7 +166,7 @@ export function App() {
     return () => clearInterval(intervalId);
   }, [screen, runServerAnalysis]);
 
-  const stopDemo = useCallback(() => {
+  const stopDemoTimerOnly = useCallback(() => {
     if (demoTimerRef.current !== null) {
       clearInterval(demoTimerRef.current);
       demoTimerRef.current = null;
@@ -134,7 +174,21 @@ export function App() {
     setIsDemoRunning(false);
   }, []);
 
-  const stopListening = useCallback(() => {
+  const stopDemo = useCallback(
+    (finalTranscriptOverride?: string) => {
+      const wasRunning = demoTimerRef.current !== null;
+      stopDemoTimerOnly();
+      const textToAnalyze = (
+        finalTranscriptOverride ?? combinedTranscriptRef.current
+      ).trim();
+      if ((wasRunning || finalTranscriptOverride) && textToAnalyze) {
+        void runServerAnalysis(textToAnalyze, { force: true });
+      }
+    },
+    [runServerAnalysis, stopDemoTimerOnly],
+  );
+
+  const stopListeningHardwareOnly = useCallback(() => {
     shouldKeepListeningRef.current = false;
     setIsListening(false);
     setInterimTranscript('');
@@ -149,8 +203,30 @@ export function App() {
     }
   }, []);
 
+  const stopListening = useCallback(() => {
+    const mergedBeforeStop = [finalTranscript, interimTranscript]
+      .filter(Boolean)
+      .join(' ')
+      .trim();
+
+    if (interimTranscript.trim()) {
+      setFinalTranscript(mergedBeforeStop);
+    }
+    stopListeningHardwareOnly();
+
+    if (mergedBeforeStop) {
+      combinedTranscriptRef.current = mergedBeforeStop;
+      void runServerAnalysis(mergedBeforeStop, { force: true });
+    }
+  }, [
+    finalTranscript,
+    interimTranscript,
+    runServerAnalysis,
+    stopListeningHardwareOnly,
+  ]);
+
   const startRecognition = useCallback(() => {
-    stopDemo();
+    stopDemoTimerOnly();
     const RecognitionCtor = getSpeechRecognitionConstructor();
     if (!RecognitionCtor) {
       setMicMessage(
@@ -227,15 +303,16 @@ export function App() {
         'Could not start microphone listening. Use the text box or quick chips below.',
       );
     }
-  }, [stopDemo]);
+  }, [stopDemoTimerOnly]);
 
   const handleStartListenMode = useCallback(() => {
-    stopDemo();
+    stopDemoTimerOnly();
+    inFlightControllerRef.current?.abort();
+    inFlightControllerRef.current = null;
     sessionIdRef.current += 1;
     alertFiredRef.current = false;
     lastSentTranscriptRef.current = '';
-    setAiAnalysis(null);
-    setAnalysisSource('local');
+    setAiSnapshot(null);
     setScreen('listen');
     if (speechSupported) {
       startRecognition();
@@ -244,41 +321,51 @@ export function App() {
         'Voice recognition is unavailable in this browser. Type what the caller is saying or tap the quick chips below.',
       );
     }
-  }, [speechSupported, startRecognition, stopDemo]);
+  }, [speechSupported, startRecognition, stopDemoTimerOnly]);
 
   const handleStartDemoCall = useCallback(() => {
-    stopListening();
-    stopDemo();
+    stopListeningHardwareOnly();
+    stopDemoTimerOnly();
+    inFlightControllerRef.current?.abort();
+    inFlightControllerRef.current = null;
     sessionIdRef.current += 1;
     alertFiredRef.current = false;
     lastSentTranscriptRef.current = '';
-    setAiAnalysis(null);
-    setAnalysisSource('local');
+    setAiSnapshot(null);
     setMicMessage(null);
     setInterimTranscript('');
-    setFinalTranscript(DEMO_CALL_LINES[0]);
+    let accumulated = DEMO_CALL_LINES[0];
+    combinedTranscriptRef.current = accumulated;
+    setFinalTranscript(accumulated);
     setScreen('listen');
     setIsDemoRunning(true);
 
     let lineIndex = 1;
     demoTimerRef.current = setInterval(() => {
       if (lineIndex >= DEMO_CALL_LINES.length) {
-        stopDemo();
+        stopDemo(accumulated);
         return;
       }
       const nextLine = DEMO_CALL_LINES[lineIndex];
       lineIndex += 1;
-      setFinalTranscript((prev) => (prev ? `${prev}\n${nextLine}` : nextLine));
+      accumulated = `${accumulated}\n${nextLine}`;
+      combinedTranscriptRef.current = accumulated;
+      setFinalTranscript(accumulated);
+
+      if (lineIndex >= DEMO_CALL_LINES.length) {
+        stopDemo(accumulated);
+      }
     }, DEMO_STEP_MS);
-  }, [stopDemo, stopListening]);
+  }, [stopDemo, stopDemoTimerOnly, stopListeningHardwareOnly]);
 
   const handleAddManualPhrase = useCallback(
     (phrase: string) => {
       const updated = finalTranscript
         ? `${finalTranscript.trim()} ${phrase.trim()}`
         : phrase.trim();
+      combinedTranscriptRef.current = updated;
       setFinalTranscript(updated);
-      void runServerAnalysis(updated);
+      void runServerAnalysis(updated, { force: true });
     },
     [finalTranscript, runServerAnalysis],
   );
@@ -287,7 +374,10 @@ export function App() {
     async (imageDataUrl: string) => {
       setIsAnalyzingImage(true);
       try {
-        await runServerAnalysis(combinedTranscriptRef.current, imageDataUrl);
+        await runServerAnalysis(combinedTranscriptRef.current, {
+          image: imageDataUrl,
+          force: true,
+        });
       } finally {
         setIsAnalyzingImage(false);
       }
@@ -296,24 +386,27 @@ export function App() {
   );
 
   const handleHangUpAndStaySafe = useCallback(() => {
-    stopListening();
-    stopDemo();
+    stopListeningHardwareOnly();
+    stopDemoTimerOnly();
+    inFlightControllerRef.current?.abort();
+    inFlightControllerRef.current = null;
     setScreen('after');
-  }, [stopDemo, stopListening]);
+  }, [stopDemoTimerOnly, stopListeningHardwareOnly]);
 
   const handleReset = useCallback(() => {
-    stopListening();
-    stopDemo();
+    stopListeningHardwareOnly();
+    stopDemoTimerOnly();
+    inFlightControllerRef.current?.abort();
+    inFlightControllerRef.current = null;
     sessionIdRef.current += 1;
     alertFiredRef.current = false;
     lastSentTranscriptRef.current = '';
     setFinalTranscript('');
     setInterimTranscript('');
-    setAiAnalysis(null);
-    setAnalysisSource('local');
+    setAiSnapshot(null);
     setMicMessage(null);
     setScreen('home');
-  }, [stopDemo, stopListening]);
+  }, [stopDemoTimerOnly, stopListeningHardwareOnly]);
 
   const handleSaveContact = useCallback((contact: TrustedContact) => {
     saveTrustedContact(contact);
@@ -336,10 +429,11 @@ export function App() {
 
   useEffect(() => {
     return () => {
-      stopListening();
-      stopDemo();
+      stopListeningHardwareOnly();
+      stopDemoTimerOnly();
+      inFlightControllerRef.current?.abort();
     };
-  }, [stopDemo, stopListening]);
+  }, [stopDemoTimerOnly, stopListeningHardwareOnly]);
 
   const micUnavailable = !speechSupported || Boolean(micMessage);
 
@@ -488,7 +582,7 @@ export function App() {
                   <button
                     type="button"
                     className="btn btn-secondary"
-                    onClick={stopDemo}
+                    onClick={() => stopDemo()}
                   >
                     Stop demo
                   </button>
@@ -522,10 +616,10 @@ export function App() {
 
                 <button
                   type="button"
-                  className="btn btn-danger"
-                  onClick={handleHangUpAndStaySafe}
+                  className="btn btn-ghost"
+                  onClick={handleReset}
                 >
-                  Hang up &amp; stay safe
+                  Back home
                 </button>
               </div>
             </div>

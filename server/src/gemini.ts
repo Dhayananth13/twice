@@ -6,8 +6,8 @@ import {
   type ValidatedAnalyzeRequest,
 } from '../../shared/validation.js';
 
-const DEFAULT_MODEL = 'gemini-4-hydrogen';
-const GEMINI_TIMEOUT_MS = 8000;
+const DEFAULT_MODEL = 'gemini-flash-latest';
+const GEMINI_TIMEOUT_MS = 10_000;
 
 const SYSTEM_INSTRUCTION = [
   'You are a calm fraud-safety analyst for India, expert in the "digital arrest" scam playbook:',
@@ -134,7 +134,7 @@ export async function analyzeWithGeminiOrFallback(
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
   const timeoutPromise = new Promise<never>((_, reject) => {
     timeoutId = setTimeout(() => {
-      reject(new Error('Gemini analysis timed out after 8 seconds'));
+      reject(new Error('Gemini analysis timed out after 10 seconds'));
     }, GEMINI_TIMEOUT_MS);
   });
 

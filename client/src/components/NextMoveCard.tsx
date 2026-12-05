@@ -26,8 +26,8 @@ export function NextMoveCard({
           {isAnalyzing
             ? 'Checking script…'
             : source === 'gemini'
-              ? 'AI insight'
-              : 'Instant shield'}
+              ? 'AI analysis'
+              : 'Instant check'}
         </span>
       </div>
 

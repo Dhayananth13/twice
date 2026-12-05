@@ -323,3 +323,43 @@ export function analyzeLocally(transcript: string): AnalysisResult {
     calmMessage,
   };
 }
+
+export const STAGE_ORDER: Readonly<Record<ScamStage, number>> = {
+  approach: 0,
+  trust: 1,
+  fear: 2,
+  isolation: 3,
+  payment: 4,
+};
+
+export function mergeAnalysisResults(
+  local: AnalysisResult,
+  ai: AnalysisResult | null,
+): AnalysisResult {
+  if (!ai) return local;
+
+  const localIsFurther = STAGE_ORDER[local.stage] > STAGE_ORDER[ai.stage];
+  const stage = localIsFurther ? local.stage : ai.stage;
+  const nextMove = localIsFurther ? local.nextMove : ai.nextMove;
+  const pressureScore = Math.max(ai.pressureScore, local.pressureScore);
+
+  let verdict: Verdict = ai.verdict;
+  if (pressureScore >= 70) {
+    verdict = 'scam';
+  } else if (ai.verdict === 'unclear' && local.verdict !== 'unclear') {
+    verdict = local.verdict;
+  }
+
+  return {
+    pressureScore,
+    stage,
+    tacticsDetected:
+      ai.tacticsDetected.length > 0 ? ai.tacticsDetected : local.tacticsDetected,
+    nextMove,
+    counterLine:
+      localIsFurther && pressureScore >= 70 ? local.counterLine : ai.counterLine,
+    verdict,
+    calmMessage:
+      localIsFurther && pressureScore >= 70 ? local.calmMessage : ai.calmMessage,
+  };
+}

@@ -78,7 +78,7 @@ export function buildWhatsAppAlertMessage(
       lower,
     )
   ) {
-    details.push('they want money');
+    details.push('want money');
   }
   if (
     analysis.stage === 'isolation' ||
@@ -93,7 +93,7 @@ export function buildWhatsAppAlertMessage(
     (analysis.stage === 'fear' ||
       /\b(arrest|warrant|drugs|parcel|aadhaar|laundering)\b/i.test(lower))
   ) {
-    details.push('they are threatening me with arrest');
+    details.push('are threatening me with arrest');
   }
 
   const detailSentence =

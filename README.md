@@ -53,7 +53,7 @@ Elderly listeners panic and comply because they have no calm second opinion in t
 - **Manual text box + 4 quick chips** when mic/Web Speech is unavailable or in noisy rooms.
 - **WhatsApp Warrant / Notice Screenshot Upload** analyzed multimodally by Gemini.
 - **Scripted "Demo call"** mode for reliable live demos without a microphone.
-- **8-second timeout + local fallback** so the user always gets guidance even offline or if Gemini is slow.
+- **10s server / 12s client timeout + local fallback** so the user always gets guidance even offline or if Gemini is slow.
 
 ---
 
@@ -63,9 +63,9 @@ Elderly listeners panic and comply because they have no calm second opinion in t
 flowchart LR
   A["Speakerphone Call<br/>(Web Speech en-IN / Chips / Screenshot)"] --> B["Instant Local Detector<br/>(Highlights + Score + Stage)"]
   A -->|"Every ~6s when new text arrives"| C["Express API<br/>POST /api/analyze"]
-  C -->|"8s timeout + strict JSON"| D["Gemini API<br/>(@google/genai)"]
+  C -->|"10s timeout + strict JSON"| D["Gemini API<br/>(@google/genai)"]
   D --> E["Pressure Meter, Scam Script,<br/>& 'Their Next Move'"]
-  B -->|"Instant UI + 8s fallback"| E
+  B -->|"Instant UI + 12s fallback"| E
   E --> F["Break Isolation (WhatsApp / Call)<br/>& Hang Up Safety Screen (1930)"]
 ```
 
@@ -74,7 +74,7 @@ flowchart LR
 ## Gemini Usage
 
 - **SDK**: Official `@google/genai` SDK (`>= 3.5.0`) using the **Interactions API** (`ai.interactions.create`) on the Node/Express backend only.
-- **Model**: `gemini-4-hydrogen` by default (configurable via `GEMINI_MODEL`; replaces legacy `gemini-2.5-flash` per current Gemini API guidance).
+- **Model**: `gemini-flash-latest` by default (configurable via `GEMINI_MODEL`).
 - **Strict Structured Output**: Enforces JSON schema (`pressureScore`, `stage`, `tacticsDetected`, `nextMove`, `counterLine`, `verdict`, `calmMessage`) validated on both server and client.
 - **Multimodal**: Inspects uploaded WhatsApp notice/warrant screenshots alongside call transcripts.
 - **Privacy & Security**: `GEMINI_API_KEY` stays strictly server-side (`process.env.GEMINI_API_KEY`), interactions set `store: false`, payloads are size-limited and validated, and `/api/analyze` is rate-limited.
@@ -119,7 +119,7 @@ gcloud run deploy twice \
   --region asia-south1 \
   --allow-unauthenticated \
   --port 8080 \
-  --set-env-vars "GEMINI_API_KEY=YOUR_KEY,GEMINI_MODEL=gemini-4-hydrogen"
+  --set-env-vars "GEMINI_API_KEY=YOUR_KEY,GEMINI_MODEL=gemini-flash-latest"
 ```
 
 ---
