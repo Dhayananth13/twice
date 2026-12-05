@@ -19,6 +19,62 @@ Across India, organized scammers run a scripted **digital arrest** playbook:
 
 Elderly listeners panic and comply because they have no calm second opinion in the room while the call is happening.
 
+---
+
+## Chosen Vertical
+
+- **Theme:** Fraud Shield: Fighting AI-Powered Scams
+- **Specific scam:** The **"digital arrest"** scam (fake Police, CBI, Customs, RBI, or TRAI calls), targeting **the hook stage**: trust building, fear, isolation, and pressure to pay.
+- **Persona:** Elderly parents and first-time smartphone users in India who are scared, rushed, and not tech-savvy.
+
+---
+
+## Approach & Decision Logic
+
+Twice adapts its guidance in real time based on what the caller says or sends and the user's saved context:
+
+- **Inputs:** Live speech from a speakerphone call, typed or pasted text, quick-tap chips, or a screenshot of a notice/warrant, along with the chosen **Caller speaks** language and **Help me in** language.
+- **Two-layer analysis:**
+  1. **Instant local rule-based detector:** Matches multilingual keywords into manipulation tactics (`Authority`, `Fear`, `Secrecy`, `Payment`) and computes an immediate script stage and pressure score on the device.
+  2. **Gemini analysis (~every 6s when new text arrives):** Evaluates full conversation context (and any uploaded screenshot) to return strict JSON with `pressureScore`, `stage`, `tacticsDetected`, `nextMove`, `counterLine`, `verdict`, `calmMessage`, and `detectedLanguage`.
+- **Decision rules:**
+  - `pressureScore >= 70` or `verdict: "scam"` → full-width red banner, **"Hang up now"** counter line, and **"Let Twice speak for me"** button.
+  - `40–69` (`"suspicious"`) → **"Very suspicious"** warning with next-move guidance.
+  - Below `40` → keep listening calmly without false alarm.
+  - **Stage merge & freshness guard:** Displays whichever stage (`AI` or `local`) is further along the 5-stage script (`Approach < Trust < Fear < Isolation < Payment`), ignores stale AI responses computed on an older transcript, and always falls back to the local detector if Gemini times out or fails.
+- **Context-aware actions:** The saved trusted contact's name and phone number personalise the **"Bring {name} in"** WhatsApp alert and one-tap call link; on-screen advice and spoken warnings use the user's chosen **Help me in** language.
+
+```text
+[Speakerphone / Typed Text / Chips / Screenshot] + [Caller & Help Languages]
+        │
+        ├──► Instant Local Detector (Keywords → Tactics → Stage & Score)
+        │
+        └──► Gemini API via /api/analyze (~6s) ──(timeout/error)──► Local Fallback
+                    │
+                    ▼
+       Merge Stage (further stage wins; ignore stale transcripts)
+                    │
+        ┌───────────┼───────────────────┐
+        ▼           ▼                   ▼
+   < 40 (Calm)   40–69 (Suspicious)   ≥ 70 or "scam"
+   Keep          Warning +            Red Banner + Counter Line
+   listening     Next Move            + Let Twice Speak + Hang Up
+                                        │
+                                        ▼
+                       Break Isolation ("Bring {name} in" via WhatsApp)
+```
+
+---
+
+## Assumptions
+
+- The scam call can be put on speakerphone, or the user can tap chips or type/paste what the caller says (mobile browsers do not let web apps capture phone call audio directly).
+- Live listening requires a browser supporting the Web Speech API (Chrome works best); manual typing, pasting, quick chips, and screenshot upload are always available.
+- The user (or a family member) saves a trusted contact in advance to enable the one-tap WhatsApp alert.
+- Reporting guidance is tailored to Indian official channels: **1930**, **cybercrime.gov.in**, and **Sanchar Saathi (Chakshu)**.
+- Twice provides scam-safety guidance, not legal advice; it never claims certainty that a call or link is "safe" and never records calls.
+- No user accounts or database exist: transcripts are not stored on the server, and only the trusted contact and language preferences stay on the user's own device (`localStorage`).
+
 ## Target Users
 
 - Elderly parents and senior citizens in India receiving intimidating calls alone at home.
