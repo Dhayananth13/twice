@@ -184,8 +184,15 @@ gcloud run deploy twice \
 
 ## Live Link
 
-- **Live Deployment**: _Pending Cloud Run deployment (add your URL here after deploying)_
+- **Live Deployment**: https://twiceapp.ai.studio
+- **Demo Video**: https://youtu.be/j825S_Yvtfo
 
 ## Screenshots
 
-- _Add screenshots of the Home screen, Live Listen Mode (`Their Next Move` + Pressure Meter), Break the Isolation, and After-Call Safety screen here._
+![Twice overview cover showing Home, Scam Alert, and Pressure Meter](docs/screenshots/linkedin-cover.jpg)
+_Twice — "A second pair of ears on every scary call" across Home, Scam Alert, and Pressure Meter screens._
+
+|                                      Home Screen                                      |                                       Scam Detected Banner                                        |                                         Pressure Meter & Next Move                                         |
+| :-----------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------: |
+|                    ![Twice home screen](docs/screenshots/home.jpg)                    |                 ![Twice scam detected banner](docs/screenshots/scam-detected.jpg)                 |              ![Twice pressure meter and next move card](docs/screenshots/pressure-meter.jpg)               |
+| Glassmorphism shield home with **Listen to my call** and **Check a message or link**. | Unmissable scam alert with counter line, **Let Twice speak for me**, and **Hang up & stay safe**. | Segmented **Pressure Meter** (`0–100`), **Confidence**, **Script stage** (`5/5`), and **Their Next Move**. |

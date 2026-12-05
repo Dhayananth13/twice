@@ -12,8 +12,8 @@ A web app that helps a scared, non-tech-savvy person in India recognise a fake p
 - **Theme:** Fraud Shield: Fighting AI-Powered Scams
 - **Stage of the scam cycle addressed:** **The hook** (trust building, fear, isolation, pressure to pay)
 - **Scam chosen:** Digital arrest / fake police or CBI calls (which also involves pressure and urgency tactics)
-- **Live app:** `<ADD CLOUD RUN URL>`
-- **Demo video:** `<ADD VIDEO URL>`
+- **Live app:** https://twiceapp.ai.studio
+- **Demo video:** https://youtu.be/j825S_Yvtfo
 
 ## 2. How the project meets the challenge brief
 
