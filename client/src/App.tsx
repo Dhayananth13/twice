@@ -681,6 +681,10 @@ export function App() {
 
   return (
     <div className="app-shell">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+
       <header className="app-header">
         <div className="brand">
           <div className="brand-mark" aria-hidden="true">
@@ -711,6 +715,11 @@ export function App() {
           <button
             type="button"
             className="btn btn-secondary"
+            aria-label={
+              trustedContact
+                ? `Settings, trusted person ${trustedContact.name}`
+                : 'Settings'
+            }
             onClick={() => setSettingsOpen(true)}
           >
             {trustedContact ? `Settings · ${trustedContact.name}` : 'Settings'}
@@ -718,7 +727,7 @@ export function App() {
         </div>
       </header>
 
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {screen === 'home' ? (
           <section className="hero-card" aria-labelledby="home-title">
             <div className="shield-illustration" aria-hidden="true">

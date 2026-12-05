@@ -67,6 +67,7 @@ export function LetTwiceSpeak({
           <button
             type="button"
             className="btn btn-speak-for-me"
+            aria-label="Let Twice speak for me"
             onClick={onStartSpeak}
           >
             <span aria-hidden="true">🔊</span> Let Twice speak for me

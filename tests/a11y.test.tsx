@@ -24,8 +24,12 @@ afterEach(() => {
 });
 
 describe('Accessibility (axe-core)', () => {
-  it('home screen has no axe accessibility violations', async () => {
+  it('home screen has skip link and no axe accessibility violations', async () => {
     const { container } = render(<App />);
+    const skipLink = screen.getByRole('link', {
+      name: /skip to main content/i,
+    });
+    expect(skipLink).toHaveAttribute('href', '#main-content');
     const results = await axe(container);
     expect(results.violations).toEqual([]);
   });

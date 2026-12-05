@@ -22,13 +22,18 @@ export function LanguagePickers({
   const replyId = useId();
 
   return (
-    <div className={`lang-pickers-grid ${compact ? 'compact' : ''}`}>
+    <div
+      className={`lang-pickers-grid ${compact ? 'compact' : ''}`}
+      role="group"
+      aria-label="Language selection"
+    >
       <div className="lang-field">
         <label htmlFor={callerId} className="lang-label">
           Caller speaks
         </label>
         <select
           id={callerId}
+          aria-label="Caller speaks"
           className="field-select"
           value={value.callerLanguage}
           onChange={(e) =>
@@ -49,6 +54,7 @@ export function LanguagePickers({
         </label>
         <select
           id={replyId}
+          aria-label="Help me in"
           className="field-select"
           value={value.replyLanguage}
           onChange={(e) =>
