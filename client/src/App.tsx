@@ -1,0 +1,325 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { analyzeLocally } from '@shared/detector';
+import { triggerScamAlertFeedback } from './lib/audioAlert';
+import {
+  getSpeechRecognitionConstructor,
+  isSpeechRecognitionSupported,
+  type SpeechRecognitionLike,
+} from './lib/speech';
+import { PressureGauge } from './components/PressureGauge';
+import { ScamScriptBar } from './components/ScamScriptBar';
+import { TranscriptCard } from './components/TranscriptCard';
+
+type Screen = 'home' | 'listen';
+
+export function App() {
+  const [screen, setScreen] = useState<Screen>('home');
+  const [isListening, setIsListening] = useState(false);
+  const [finalTranscript, setFinalTranscript] = useState('');
+  const [interimTranscript, setInterimTranscript] = useState('');
+  const [micMessage, setMicMessage] = useState<string | null>(null);
+
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const shouldKeepListeningRef = useRef(false);
+  const alertFiredRef = useRef(false);
+
+  const speechSupported = useMemo(() => isSpeechRecognitionSupported(), []);
+
+  const combinedTranscript = useMemo(() => {
+    return [finalTranscript, interimTranscript].filter(Boolean).join(' ').trim();
+  }, [finalTranscript, interimTranscript]);
+
+  const analysis = useMemo(
+    () => analyzeLocally(combinedTranscript),
+    [combinedTranscript],
+  );
+
+  const stopListening = useCallback(() => {
+    shouldKeepListeningRef.current = false;
+    setIsListening(false);
+    setInterimTranscript('');
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.onend = null;
+        recognitionRef.current.stop();
+      } catch {
+        // Ignore stop errors if already stopped
+      }
+      recognitionRef.current = null;
+    }
+  }, []);
+
+  const startRecognition = useCallback(() => {
+    const RecognitionCtor = getSpeechRecognitionConstructor();
+    if (!RecognitionCtor) {
+      setMicMessage(
+        'Live voice listening is not supported in this browser. Use Chrome/Edge or type what the caller is saying.',
+      );
+      setIsListening(false);
+      return;
+    }
+
+    try {
+      const recognition = new RecognitionCtor();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = 'en-IN';
+
+      recognition.onresult = (event) => {
+        let newFinal = '';
+        let interim = '';
+
+        for (let i = event.resultIndex; i < event.results.length; i += 1) {
+          const result = event.results[i];
+          const text = result[0]?.transcript ?? '';
+          if (result.isFinal) {
+            newFinal += `${text} `;
+          } else {
+            interim += text;
+          }
+        }
+
+        if (newFinal.trim()) {
+          setFinalTranscript((prev) =>
+            prev ? `${prev.trim()} ${newFinal.trim()}` : newFinal.trim(),
+          );
+        }
+        setInterimTranscript(interim.trim());
+      };
+
+      recognition.onerror = (event) => {
+        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+          shouldKeepListeningRef.current = false;
+          setIsListening(false);
+          setMicMessage(
+            'Microphone permission was blocked. Please allow microphone access to listen live.',
+          );
+        } else if (event.error === 'audio-capture') {
+          shouldKeepListeningRef.current = false;
+          setIsListening(false);
+          setMicMessage('No microphone was detected on this device.');
+        }
+      };
+
+      recognition.onend = () => {
+        if (shouldKeepListeningRef.current) {
+          try {
+            recognition.start();
+          } catch {
+            setIsListening(false);
+          }
+        } else {
+          setIsListening(false);
+        }
+      };
+
+      recognitionRef.current = recognition;
+      shouldKeepListeningRef.current = true;
+      setMicMessage(null);
+      setIsListening(true);
+      recognition.start();
+    } catch {
+      setIsListening(false);
+      setMicMessage('Could not start microphone listening.');
+    }
+  }, []);
+
+  const handleStartListenMode = useCallback(() => {
+    alertFiredRef.current = false;
+    setScreen('listen');
+    if (speechSupported) {
+      startRecognition();
+    } else {
+      setMicMessage(
+        'Voice recognition is unavailable in this browser. Please use Chrome or Edge on Android/Desktop.',
+      );
+    }
+  }, [speechSupported, startRecognition]);
+
+  const handleReset = useCallback(() => {
+    stopListening();
+    alertFiredRef.current = false;
+    setFinalTranscript('');
+    setInterimTranscript('');
+    setMicMessage(null);
+    setScreen('home');
+  }, [stopListening]);
+
+  useEffect(() => {
+    if (analysis.pressureScore >= 70 && !alertFiredRef.current) {
+      alertFiredRef.current = true;
+      triggerScamAlertFeedback();
+    } else if (analysis.pressureScore < 50) {
+      alertFiredRef.current = false;
+    }
+  }, [analysis.pressureScore]);
+
+  useEffect(() => {
+    return () => {
+      stopListening();
+    };
+  }, [stopListening]);
+
+  return (
+    <div className="app-shell">
+      <header className="app-header">
+        <div className="brand">
+          <div className="brand-mark" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M12 2L4 5.5V11.5C4 16.8 7.4 21.6 12 23C16.6 21.6 20 16.8 20 11.5V5.5L12 2Z"
+                stroke="currentColor"
+                strokeWidth="2"
+              />
+              <path
+                d="M9 12L11 14L15 10"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </div>
+          <div>
+            <span className="brand-name">Twice</span>
+            <span className="brand-sub">
+              A second pair of ears on every scary call
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <main>
+        {screen === 'home' ? (
+          <section className="hero-card" aria-labelledby="home-title">
+            <h1 id="home-title" className="hero-title">
+              Got a scary call from &ldquo;Police&rdquo;, &ldquo;CBI&rdquo;, or
+              &ldquo;Customs&rdquo;?
+            </h1>
+            <p className="hero-subtitle">
+              Stay calm. Twice listens live and tells you if someone is using a
+              fake &ldquo;digital arrest&rdquo; scam script.
+            </p>
+
+            <button
+              type="button"
+              className="btn hero-listen-btn"
+              onClick={handleStartListenMode}
+            >
+              Listen to my call
+            </button>
+
+            <p className="hero-helper">
+              Put the caller on speaker and keep the phone near this screen.
+            </p>
+
+            <div className="reassurance-strip">
+              <div className="reassurance-item">
+                <strong>No &ldquo;digital arrest&rdquo; exists</strong> in Indian
+                law.
+              </div>
+              <div className="reassurance-item">
+                <strong>Real police never ask for money</strong> on a phone or
+                video call.
+              </div>
+            </div>
+          </section>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <h1 className="visually-hidden">Twice Live Call Shield</h1>
+
+            {analysis.pressureScore >= 70 ? (
+              <div className="scam-banner" role="alert">
+                <p className="scam-banner-headline">
+                  This is a SCAM. Hang up now. You are not in trouble.
+                </p>
+                <div className="counter-line-box">
+                  <span className="counter-line-label">
+                    What you can say right now
+                  </span>
+                  <p className="counter-line-text">
+                    &ldquo;{analysis.counterLine}&rdquo;
+                  </p>
+                </div>
+              </div>
+            ) : null}
+
+            <div className="listen-topbar">
+              <div className="listen-status" aria-live="polite">
+                <span
+                  className={`mic-dot ${isListening ? 'active' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>
+                  {isListening
+                    ? 'Listening live (English - India)'
+                    : 'Microphone paused'}
+                </span>
+              </div>
+
+              <div className="listen-controls">
+                {isListening ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={stopListening}
+                  >
+                    Pause mic
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={startRecognition}
+                  >
+                    Resume listening
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={handleReset}
+                >
+                  Back home
+                </button>
+              </div>
+            </div>
+
+            {micMessage ? (
+              <div className="mic-error-box" role="status">
+                {micMessage}
+              </div>
+            ) : null}
+
+            <div className="dashboard-grid">
+              <PressureGauge
+                score={analysis.pressureScore}
+                verdict={analysis.verdict}
+              />
+
+              <section className="card" aria-labelledby="calm-heading">
+                <h2 id="calm-heading" className="card-title">
+                  Right Now
+                </h2>
+                <div className="calm-note" aria-live="polite">
+                  {analysis.calmMessage}
+                </div>
+              </section>
+            </div>
+
+            <ScamScriptBar
+              currentStage={analysis.stage}
+              pressureScore={analysis.pressureScore}
+            />
+
+            <TranscriptCard
+              finalTranscript={finalTranscript}
+              interimTranscript={interimTranscript}
+              isListening={isListening}
+            />
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
