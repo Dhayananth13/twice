@@ -575,9 +575,51 @@ export function App() {
       <main>
         {screen === 'home' ? (
           <section className="hero-card" aria-labelledby="home-title">
+            <div className="shield-illustration" aria-hidden="true">
+              <span className="shield-ring shield-ring-outer" />
+              <span className="shield-ring shield-ring-inner" />
+              <svg className="shield-svg" viewBox="0 0 96 96" fill="none">
+                <defs>
+                  <linearGradient
+                    id="twiceShieldStroke"
+                    x1="12"
+                    y1="10"
+                    x2="84"
+                    y2="86"
+                    gradientUnits="userSpaceOnUse"
+                  >
+                    <stop offset="0%" stopColor="#629EC3" />
+                    <stop offset="55%" stopColor="#A2C5C0" />
+                    <stop offset="100%" stopColor="#81C069" />
+                  </linearGradient>
+                  <linearGradient
+                    id="twiceShieldFill"
+                    x1="18"
+                    y1="12"
+                    x2="78"
+                    y2="82"
+                    gradientUnits="userSpaceOnUse"
+                  >
+                    <stop offset="0%" stopColor="rgba(255,255,255,0.22)" />
+                    <stop offset="100%" stopColor="rgba(98,158,195,0.08)" />
+                  </linearGradient>
+                </defs>
+                <path
+                  d="M48 8L16 21V45C16 65.5 29.6 83.2 48 89C66.4 83.2 80 65.5 80 45V21L48 8Z"
+                  fill="url(#twiceShieldFill)"
+                  stroke="url(#twiceShieldStroke)"
+                  strokeWidth="3"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M48 30L51.8 40.2L62 44L51.8 47.8L48 58L44.2 47.8L34 44L44.2 40.2L48 30Z"
+                  fill="#E0EBE8"
+                />
+              </svg>
+            </div>
+
             <h1 id="home-title" className="hero-title">
-              Got a scary call from &ldquo;Police&rdquo;, &ldquo;CBI&rdquo;, or
-              &ldquo;Customs&rdquo;?
+              Your second pair of ears on every scary call
             </h1>
             <p className="hero-subtitle">
               Stay calm. Twice listens live and tells you if someone is using a
@@ -751,6 +793,7 @@ export function App() {
               <PressureGauge
                 score={activeAnalysis.pressureScore}
                 verdict={activeAnalysis.verdict}
+                stage={activeAnalysis.stage}
               />
 
               <NextMoveCard

@@ -19,9 +19,22 @@ export function NextMoveCard({
       aria-labelledby="next-move-heading"
     >
       <div className="next-move-header">
-        <h2 id="next-move-heading" className="card-title next-move-label">
-          Their Next Move
-        </h2>
+        <div className="next-move-title-group">
+          <span className="next-move-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M12 3L14.5 9.5L21 12L14.5 14.5L12 21L9.5 14.5L3 12L9.5 9.5L12 3Z"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+          <h2 id="next-move-heading" className="card-title next-move-label">
+            Their Next Move
+          </h2>
+        </div>
+
         <span className="source-pill">
           {isAnalyzing
             ? 'Checking script…'
