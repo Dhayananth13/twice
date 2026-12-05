@@ -804,6 +804,117 @@ a {
   margin-top: 0.25rem;
 }
 
+.hero-secondary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+/* Fallbacks Panel */
+.chips-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 1rem;
+}
+
+.chip-btn {
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 0.95rem;
+  line-height: 1.3;
+  padding: 0.75rem 1rem;
+}
+
+.manual-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-bottom: 1.25rem;
+}
+
+.field-textarea {
+  width: 100%;
+  min-height: 92px;
+  padding: 0.85rem 1rem;
+  border-radius: 14px;
+  border: 2px solid var(--border-navy);
+  background: #081224;
+  color: var(--text-light);
+  resize: vertical;
+}
+
+.screenshot-box {
+  border-top: 1px solid rgba(96, 165, 250, 0.22);
+  padding-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.screenshot-title {
+  margin-bottom: 0;
+  font-weight: 700;
+}
+
+.upload-label {
+  display: inline-flex;
+  align-items: center;
+}
+
+.screenshot-preview-wrap {
+  max-width: 240px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid var(--border-navy);
+}
+
+.screenshot-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* After Call Safety Screen */
+.after-hero {
+  border-color: rgba(34, 197, 94, 0.45);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.85rem;
+}
+
+.after-reassure {
+  color: var(--text-muted);
+  margin-bottom: 0;
+}
+
+.facts-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.fact-item {
+  background: rgba(9, 20, 40, 0.7);
+  border-left: 4px solid var(--accent-blue);
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+  font-weight: 700;
+}
+
+.after-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
 .visually-hidden:where(:not(:focus-within, :active)) {
   position: absolute !important;
   clip-path: inset(50%) !important;

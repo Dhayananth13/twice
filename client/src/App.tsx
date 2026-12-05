@@ -3,6 +3,7 @@ import { analyzeLocally } from '@shared/detector';
 import type { AnalysisResult, TrustedContact } from '@shared/types';
 import { analyzeCall } from './lib/analyzeClient';
 import { triggerScamAlertFeedback } from './lib/audioAlert';
+import { DEMO_CALL_LINES } from './lib/demoScript';
 import {
   getSpeechRecognitionConstructor,
   isSpeechRecognitionSupported,
@@ -13,20 +14,24 @@ import {
   loadTrustedContact,
   saveTrustedContact,
 } from './lib/trustedContact';
+import { AfterCallScreen } from './components/AfterCallScreen';
 import { BreakIsolationBar } from './components/BreakIsolationBar';
+import { FallbacksPanel } from './components/FallbacksPanel';
 import { NextMoveCard } from './components/NextMoveCard';
 import { PressureGauge } from './components/PressureGauge';
 import { ScamScriptBar } from './components/ScamScriptBar';
 import { TranscriptCard } from './components/TranscriptCard';
 import { TrustedContactDialog } from './components/TrustedContactDialog';
 
-type Screen = 'home' | 'listen';
+type Screen = 'home' | 'listen' | 'after';
 
 const ANALYZE_INTERVAL_MS = 6000;
+const DEMO_STEP_MS = 2400;
 
 export function App() {
   const [screen, setScreen] = useState<Screen>('home');
   const [isListening, setIsListening] = useState(false);
+  const [isDemoRunning, setIsDemoRunning] = useState(false);
   const [finalTranscript, setFinalTranscript] = useState('');
   const [interimTranscript, setInterimTranscript] = useState('');
   const [micMessage, setMicMessage] = useState<string | null>(null);
@@ -36,6 +41,7 @@ export function App() {
     'gemini' | 'fallback' | 'local'
   >('local');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isAnalyzingImage, setIsAnalyzingImage] = useState(false);
 
   const [trustedContact, setTrustedContact] = useState<TrustedContact | null>(
     () => loadTrustedContact(),
@@ -44,6 +50,7 @@ export function App() {
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const shouldKeepListeningRef = useRef(false);
+  const demoTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const alertFiredRef = useRef(false);
   const lastSentTranscriptRef = useRef('');
   const inFlightRef = useRef(false);
@@ -78,25 +85,33 @@ export function App() {
   const combinedTranscriptRef = useRef(combinedTranscript);
   combinedTranscriptRef.current = combinedTranscript;
 
-  const runServerAnalysis = useCallback(async (transcriptText: string) => {
-    const trimmed = transcriptText.trim();
-    if (!trimmed || inFlightRef.current) return;
+  const runServerAnalysis = useCallback(
+    async (transcriptText: string, image?: string) => {
+      const trimmed = transcriptText.trim();
+      if (!trimmed && !image) return;
+      if (!image && inFlightRef.current) return;
 
-    const sessionAtStart = sessionIdRef.current;
-    inFlightRef.current = true;
-    lastSentTranscriptRef.current = trimmed;
-    setIsAnalyzing(true);
+      const sessionAtStart = sessionIdRef.current;
+      if (!image) {
+        inFlightRef.current = true;
+        lastSentTranscriptRef.current = trimmed;
+      }
+      setIsAnalyzing(true);
 
-    try {
-      const result = await analyzeCall({ transcript: trimmed });
-      if (sessionIdRef.current !== sessionAtStart) return;
-      setAiAnalysis(result);
-      setAnalysisSource(result.source);
-    } finally {
-      inFlightRef.current = false;
-      setIsAnalyzing(false);
-    }
-  }, []);
+      try {
+        const result = await analyzeCall({ transcript: trimmed, image });
+        if (sessionIdRef.current !== sessionAtStart) return;
+        setAiAnalysis(result);
+        setAnalysisSource(result.source);
+      } finally {
+        if (!image) {
+          inFlightRef.current = false;
+        }
+        setIsAnalyzing(false);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     if (screen !== 'listen') return;
@@ -110,6 +125,14 @@ export function App() {
 
     return () => clearInterval(intervalId);
   }, [screen, runServerAnalysis]);
+
+  const stopDemo = useCallback(() => {
+    if (demoTimerRef.current !== null) {
+      clearInterval(demoTimerRef.current);
+      demoTimerRef.current = null;
+    }
+    setIsDemoRunning(false);
+  }, []);
 
   const stopListening = useCallback(() => {
     shouldKeepListeningRef.current = false;
@@ -127,10 +150,11 @@ export function App() {
   }, []);
 
   const startRecognition = useCallback(() => {
+    stopDemo();
     const RecognitionCtor = getSpeechRecognitionConstructor();
     if (!RecognitionCtor) {
       setMicMessage(
-        'Live voice listening is not supported in this browser. Use Chrome/Edge or type what the caller is saying.',
+        'Voice listening is unavailable here. Use the text box, quick chips, or Demo call below.',
       );
       setIsListening(false);
       return;
@@ -169,12 +193,14 @@ export function App() {
           shouldKeepListeningRef.current = false;
           setIsListening(false);
           setMicMessage(
-            'Microphone permission was blocked. Please allow microphone access to listen live.',
+            'Microphone permission was blocked. You can still type or tap the quick chips below.',
           );
         } else if (event.error === 'audio-capture') {
           shouldKeepListeningRef.current = false;
           setIsListening(false);
-          setMicMessage('No microphone was detected on this device.');
+          setMicMessage(
+            'No microphone was detected. You can type or tap the quick chips below.',
+          );
         }
       };
 
@@ -197,11 +223,14 @@ export function App() {
       recognition.start();
     } catch {
       setIsListening(false);
-      setMicMessage('Could not start microphone listening.');
+      setMicMessage(
+        'Could not start microphone listening. Use the text box or quick chips below.',
+      );
     }
-  }, []);
+  }, [stopDemo]);
 
   const handleStartListenMode = useCallback(() => {
+    stopDemo();
     sessionIdRef.current += 1;
     alertFiredRef.current = false;
     lastSentTranscriptRef.current = '';
@@ -212,13 +241,69 @@ export function App() {
       startRecognition();
     } else {
       setMicMessage(
-        'Voice recognition is unavailable in this browser. Please use Chrome or Edge on Android/Desktop.',
+        'Voice recognition is unavailable in this browser. Type what the caller is saying or tap the quick chips below.',
       );
     }
-  }, [speechSupported, startRecognition]);
+  }, [speechSupported, startRecognition, stopDemo]);
+
+  const handleStartDemoCall = useCallback(() => {
+    stopListening();
+    stopDemo();
+    sessionIdRef.current += 1;
+    alertFiredRef.current = false;
+    lastSentTranscriptRef.current = '';
+    setAiAnalysis(null);
+    setAnalysisSource('local');
+    setMicMessage(null);
+    setInterimTranscript('');
+    setFinalTranscript(DEMO_CALL_LINES[0]);
+    setScreen('listen');
+    setIsDemoRunning(true);
+
+    let lineIndex = 1;
+    demoTimerRef.current = setInterval(() => {
+      if (lineIndex >= DEMO_CALL_LINES.length) {
+        stopDemo();
+        return;
+      }
+      const nextLine = DEMO_CALL_LINES[lineIndex];
+      lineIndex += 1;
+      setFinalTranscript((prev) => (prev ? `${prev}\n${nextLine}` : nextLine));
+    }, DEMO_STEP_MS);
+  }, [stopDemo, stopListening]);
+
+  const handleAddManualPhrase = useCallback(
+    (phrase: string) => {
+      const updated = finalTranscript
+        ? `${finalTranscript.trim()} ${phrase.trim()}`
+        : phrase.trim();
+      setFinalTranscript(updated);
+      void runServerAnalysis(updated);
+    },
+    [finalTranscript, runServerAnalysis],
+  );
+
+  const handleAnalyzeScreenshot = useCallback(
+    async (imageDataUrl: string) => {
+      setIsAnalyzingImage(true);
+      try {
+        await runServerAnalysis(combinedTranscriptRef.current, imageDataUrl);
+      } finally {
+        setIsAnalyzingImage(false);
+      }
+    },
+    [runServerAnalysis],
+  );
+
+  const handleHangUpAndStaySafe = useCallback(() => {
+    stopListening();
+    stopDemo();
+    setScreen('after');
+  }, [stopDemo, stopListening]);
 
   const handleReset = useCallback(() => {
     stopListening();
+    stopDemo();
     sessionIdRef.current += 1;
     alertFiredRef.current = false;
     lastSentTranscriptRef.current = '';
@@ -228,7 +313,7 @@ export function App() {
     setAnalysisSource('local');
     setMicMessage(null);
     setScreen('home');
-  }, [stopListening]);
+  }, [stopDemo, stopListening]);
 
   const handleSaveContact = useCallback((contact: TrustedContact) => {
     saveTrustedContact(contact);
@@ -252,8 +337,11 @@ export function App() {
   useEffect(() => {
     return () => {
       stopListening();
+      stopDemo();
     };
-  }, [stopListening]);
+  }, [stopDemo, stopListening]);
+
+  const micUnavailable = !speechSupported || Boolean(micMessage);
 
   return (
     <div className="app-shell">
@@ -318,6 +406,23 @@ export function App() {
               Put the caller on speaker and keep the phone near this screen.
             </p>
 
+            <div className="hero-secondary-actions">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={handleStartDemoCall}
+              >
+                Demo call
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={handleHangUpAndStaySafe}
+              >
+                Already hung up? Safety steps
+              </button>
+            </div>
+
             <div className="reassurance-strip">
               <div className="reassurance-item">
                 <strong>No &ldquo;digital arrest&rdquo; exists</strong> in Indian
@@ -329,6 +434,11 @@ export function App() {
               </div>
             </div>
           </section>
+        ) : screen === 'after' ? (
+          <AfterCallScreen
+            trustedContact={trustedContact}
+            onStartNewCall={handleReset}
+          />
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <h1 className="visually-hidden">Twice Live Call Shield</h1>
@@ -346,23 +456,52 @@ export function App() {
                     &ldquo;{activeAnalysis.counterLine}&rdquo;
                   </p>
                 </div>
+                <div>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handleHangUpAndStaySafe}
+                  >
+                    Hang up &amp; stay safe
+                  </button>
+                </div>
               </div>
             ) : null}
 
             <div className="listen-topbar">
               <div className="listen-status" aria-live="polite">
                 <span
-                  className={`mic-dot ${isListening ? 'active' : ''}`}
+                  className={`mic-dot ${isListening || isDemoRunning ? 'active' : ''}`}
                   aria-hidden="true"
                 />
                 <span>
-                  {isListening
-                    ? 'Listening live (English - India)'
-                    : 'Microphone paused'}
+                  {isDemoRunning
+                    ? 'Playing demo scam call…'
+                    : isListening
+                      ? 'Listening live (English - India)'
+                      : 'Microphone paused'}
                 </span>
               </div>
 
               <div className="listen-controls">
+                {isDemoRunning ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={stopDemo}
+                  >
+                    Stop demo
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={handleStartDemoCall}
+                  >
+                    Demo call
+                  </button>
+                )}
+
                 {isListening ? (
                   <button
                     type="button"
@@ -377,15 +516,16 @@ export function App() {
                     className="btn btn-primary"
                     onClick={startRecognition}
                   >
-                    Resume listening
+                    Use mic
                   </button>
                 )}
+
                 <button
                   type="button"
-                  className="btn btn-ghost"
-                  onClick={handleReset}
+                  className="btn btn-danger"
+                  onClick={handleHangUpAndStaySafe}
                 >
-                  Back home
+                  Hang up &amp; stay safe
                 </button>
               </div>
             </div>
@@ -424,7 +564,14 @@ export function App() {
             <TranscriptCard
               finalTranscript={finalTranscript}
               interimTranscript={interimTranscript}
-              isListening={isListening}
+              isListening={isListening || isDemoRunning}
+            />
+
+            <FallbacksPanel
+              onAddPhrase={handleAddManualPhrase}
+              onAnalyzeScreenshot={handleAnalyzeScreenshot}
+              isAnalyzingImage={isAnalyzingImage}
+              micUnavailable={micUnavailable}
             />
           </div>
         )}
