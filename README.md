@@ -76,11 +76,33 @@ flowchart LR
 
 ---
 
+## Languages
+
+All fixed UI controls stay in clear English, while **Caller speaks** and **Help me in** pickers (available in Listen mode and Settings, saved in `localStorage`) support **11 Indian languages** defaulting to `English (India)`:
+
+- `en-IN` — English (India)
+- `hi-IN` — Hindi – हिन्दी
+- `ta-IN` — Tamil – தமிழ்
+- `te-IN` — Telugu – తెలుగు
+- `kn-IN` — Kannada – ಕನ್ನಡ
+- `ml-IN` — Malayalam – മലയാളം
+- `mr-IN` — Marathi – मराठी
+- `bn-IN` — Bengali – বাংলা
+- `gu-IN` — Gujarati – ગુજરાતી
+- `pa-IN` — Punjabi – ਪੰਜਾਬੀ
+- `ur-IN` — Urdu – اردو
+
+- **Live Listening & Fallback**: Sets `SpeechRecognition.lang` to the chosen caller language; if the browser does not support speech recognition for that language, Twice prompts the user to type what the caller says.
+- **Multilingual AI & Local Backup**: Gemini detects digital arrest scripts across Indian languages, mixed speech, and transliterated text (e.g. Hinglish, Tanglish), returns `detectedLanguage` (displayed as a `"Language detected: …"` chip), and writes guidance in the chosen `replyLanguage`. The local rule-based detector includes English plus Hindi (Devanagari & romanised), Tamil, Telugu, and Kannada scam keywords.
+- **Localized Voice**: **"Let Twice speak"** and After-Call **"Read aloud"** use a matching `speechSynthesis` voice for the chosen language (falling back to English if no device voice is installed), with static pre-written `"Let Twice speak"` scripts in all 11 languages.
+
+---
+
 ## Gemini Usage
 
 - **SDK**: Official `@google/genai` SDK (`>= 3.5.0`) using the **Interactions API** (`ai.interactions.create`) on the Node/Express backend only.
 - **Model**: `gemini-flash-latest` by default (configurable via `GEMINI_MODEL`).
-- **Strict Structured Output**: Enforces JSON schema (`pressureScore`, `stage`, `tacticsDetected`, `nextMove`, `counterLine`, `verdict`, `calmMessage`) validated on both server and client.
+- **Strict Structured Output**: Enforces JSON schema (`pressureScore`, `stage`, `tacticsDetected`, `nextMove`, `counterLine`, `verdict`, `calmMessage`, `detectedLanguage`) validated on both server and client.
 - **Multimodal**: Inspects uploaded WhatsApp notice/warrant screenshots alongside call transcripts.
 - **Privacy & Security**: `GEMINI_API_KEY` stays strictly server-side (`process.env.GEMINI_API_KEY`), interactions set `store: false`, payloads are size-limited and validated, and `/api/analyze` is rate-limited.
 

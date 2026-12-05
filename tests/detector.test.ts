@@ -6,7 +6,9 @@ import {
   tokenizeTranscript,
 } from '../shared/detector.js';
 import type { AnalysisResult, TacticCategory } from '../shared/types.js';
+import { SUPPORTED_LANGUAGES } from '../shared/languages.js';
 import { buildWhatsAppAlertMessage } from '../client/src/lib/trustedContact.js';
+import { TWICE_SPEAK_SCRIPTS } from '../client/src/lib/languages.js';
 import { TWICE_SPEAK_SCRIPT } from '../client/src/lib/twiceSpeak.js';
 
 describe('tokenizeTranscript', () => {
@@ -181,5 +183,46 @@ describe('TWICE_SPEAK_SCRIPT', () => {
       'This call is being checked by a scam safety assistant. Real police, CBI and banks never ask for money on a call. This conversation is ending now, and this number is being reported to the cyber crime helpline 1930.',
     );
     expect(TWICE_SPEAK_SCRIPT.toLowerCase()).not.toContain('record');
+  });
+
+  it('provides pre-written static scripts for all 11 supported languages', () => {
+    for (const lang of SUPPORTED_LANGUAGES) {
+      const text = TWICE_SPEAK_SCRIPTS[lang.code];
+      expect(text).toBeTruthy();
+      expect(text.length).toBeGreaterThan(40);
+      expect(text).toContain('1930');
+    }
+  });
+});
+
+describe('multi-language local detector (Hindi Devanagari & romanised)', () => {
+  it('detects Devanagari Hindi digital arrest tactics inline and scores as scam', () => {
+    const sample =
+      'सीबीआई पुलिस कहती है गिरफ्तारी वारंट है। किसी को मत बताना और पैसे भेजो।';
+    const tokens = tokenizeTranscript(sample);
+    const categories = new Set(
+      tokens.filter((t) => t.category).map((t) => t.category),
+    );
+
+    expect(categories).toContain('AUTHORITY');
+    expect(categories).toContain('FEAR');
+    expect(categories).toContain('SECRECY');
+    expect(categories).toContain('PAYMENT');
+
+    const analysis = analyzeLocally(sample);
+    expect(analysis.pressureScore).toBeGreaterThanOrEqual(70);
+    expect(analysis.stage).toBe('payment');
+    expect(analysis.verdict).toBe('scam');
+  });
+
+  it('detects romanised Hinglish digital arrest keywords', () => {
+    const sample =
+      'Police adhikari bol rahe hain giraftar warant hai, kisi ko mat batana aur paise bhejo.';
+    const analysis = analyzeLocally(sample);
+
+    expect(analysis.pressureScore).toBeGreaterThanOrEqual(70);
+    expect(analysis.stage).toBe('payment');
+    expect(analysis.verdict).toBe('scam');
+    expect(analysis.tacticsDetected.length).toBe(4);
   });
 });

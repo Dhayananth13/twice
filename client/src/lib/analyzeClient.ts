@@ -1,4 +1,5 @@
 import { analyzeLocally } from '@shared/detector';
+import type { LanguageCode } from '@shared/languages';
 import type { AnalyzeApiResponse } from '@shared/types';
 import { parseAndValidateAnalysisResult } from '@shared/validation';
 
@@ -7,6 +8,8 @@ const CLIENT_TIMEOUT_MS = 12_000;
 export async function analyzeCall(params: {
   transcript: string;
   image?: string;
+  callerLanguage?: LanguageCode;
+  replyLanguage?: LanguageCode;
   signal?: AbortSignal;
 }): Promise<AnalyzeApiResponse> {
   const controller = new AbortController();
@@ -32,6 +35,12 @@ export async function analyzeCall(params: {
       body: JSON.stringify({
         transcript: params.transcript,
         ...(params.image ? { image: params.image } : {}),
+        ...(params.callerLanguage
+          ? { callerLanguage: params.callerLanguage }
+          : {}),
+        ...(params.replyLanguage
+          ? { replyLanguage: params.replyLanguage }
+          : {}),
       }),
       signal: controller.signal,
     });
@@ -52,7 +61,6 @@ export async function analyzeCall(params: {
       model: typeof json.model === 'string' ? json.model : undefined,
     };
   } catch (err) {
-    // If aborted by caller (superseded/reset), rethrow so caller ignores stale result.
     if (!timedOut && params.signal?.aborted) {
       throw err;
     }

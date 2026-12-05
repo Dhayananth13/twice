@@ -5,6 +5,13 @@ import { analyzeCall } from './lib/analyzeClient';
 import { triggerScamAlertFeedback } from './lib/audioAlert';
 import { DEMO_CALL_LINES } from './lib/demoScript';
 import {
+  loadLanguagePreferences,
+  saveLanguagePreferences,
+  TWICE_SPEAK_SCRIPTS,
+  type LanguageCode,
+  type LanguagePreferences,
+} from './lib/languages';
+import {
   getSpeechRecognitionConstructor,
   isSpeechRecognitionSupported,
   type SpeechRecognitionLike,
@@ -15,13 +22,14 @@ import {
   saveTrustedContact,
 } from './lib/trustedContact';
 import {
+  buildUtteranceForLanguage,
+  getTwiceSpeakScript,
   isSpeechSynthesisAvailable,
-  pickIndianEnglishVoice,
-  TWICE_SPEAK_SCRIPT,
 } from './lib/twiceSpeak';
 import { AfterCallScreen } from './components/AfterCallScreen';
 import { BreakIsolationBar } from './components/BreakIsolationBar';
 import { FallbacksPanel } from './components/FallbacksPanel';
+import { LanguagePickers } from './components/LanguagePickers';
 import { LetTwiceSpeak, type TwiceSpeakState } from './components/LetTwiceSpeak';
 import { NextMoveCard } from './components/NextMoveCard';
 import { PressureGauge } from './components/PressureGauge';
@@ -35,6 +43,7 @@ interface AiSnapshot {
   result: AnalysisResult;
   source: 'gemini' | 'fallback';
   transcript: string;
+  replyLanguage: LanguageCode;
   hasImage: boolean;
 }
 
@@ -48,6 +57,12 @@ export function App() {
   const [finalTranscript, setFinalTranscript] = useState('');
   const [interimTranscript, setInterimTranscript] = useState('');
   const [micMessage, setMicMessage] = useState<string | null>(null);
+
+  const [languagePrefs, setLanguagePrefs] = useState<LanguagePreferences>(() =>
+    loadLanguagePreferences(),
+  );
+  const languagePrefsRef = useRef(languagePrefs);
+  languagePrefsRef.current = languagePrefs;
 
   const [aiSnapshot, setAiSnapshot] = useState<AiSnapshot | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -84,12 +99,13 @@ export function App() {
     [combinedTranscript],
   );
 
-  // Ignore any AI result computed on an older transcript than the current one.
+  // Ignore any AI result computed on an older transcript or older replyLanguage.
   const currentAiResult = useMemo(() => {
     if (!aiSnapshot) return null;
     if (aiSnapshot.transcript !== combinedTranscript) return null;
+    if (aiSnapshot.replyLanguage !== languagePrefs.replyLanguage) return null;
     return aiSnapshot;
-  }, [aiSnapshot, combinedTranscript]);
+  }, [aiSnapshot, combinedTranscript, languagePrefs.replyLanguage]);
 
   const activeAnalysis: AnalysisResult = useMemo(() => {
     return mergeAnalysisResults(localAnalysis, currentAiResult?.result ?? null);
@@ -105,7 +121,12 @@ export function App() {
   const runServerAnalysis = useCallback(
     async (
       transcriptText: string,
-      options?: { image?: string; force?: boolean },
+      options?: {
+        image?: string;
+        force?: boolean;
+        callerLanguageOverride?: LanguageCode;
+        replyLanguageOverride?: LanguageCode;
+      },
     ) => {
       const trimmed = transcriptText.trim();
       const hasImage = Boolean(options?.image);
@@ -123,6 +144,13 @@ export function App() {
       const controller = new AbortController();
       inFlightControllerRef.current = controller;
 
+      const callerLanguage =
+        options?.callerLanguageOverride ??
+        languagePrefsRef.current.callerLanguage;
+      const replyLanguage =
+        options?.replyLanguageOverride ??
+        languagePrefsRef.current.replyLanguage;
+
       const sessionAtStart = sessionIdRef.current;
       const myRequestId = ++requestIdRef.current;
       if (!hasImage) {
@@ -134,19 +162,23 @@ export function App() {
         const result = await analyzeCall({
           transcript: trimmed,
           image: options?.image,
+          callerLanguage,
+          replyLanguage,
           signal: controller.signal,
         });
 
         if (sessionIdRef.current !== sessionAtStart) return;
         if (requestIdRef.current !== myRequestId) return;
 
-        // Ignore stale AI result if transcript changed while request was in flight.
+        // Ignore stale AI result if transcript or replyLanguage changed in flight.
         if (trimmed !== combinedTranscriptRef.current.trim()) return;
+        if (replyLanguage !== languagePrefsRef.current.replyLanguage) return;
 
         setAiSnapshot({
           result,
           source: result.source,
           transcript: trimmed,
+          replyLanguage,
           hasImage,
         });
       } catch (err) {
@@ -237,85 +269,141 @@ export function App() {
     stopListeningHardwareOnly,
   ]);
 
-  const startRecognition = useCallback(() => {
-    stopDemoTimerOnly();
-    const RecognitionCtor = getSpeechRecognitionConstructor();
-    if (!RecognitionCtor) {
-      setMicMessage(
-        'Voice listening is unavailable here. Use the text box, quick chips, or Demo call below.',
-      );
-      setIsListening(false);
-      return;
-    }
+  const startRecognition = useCallback(
+    (overrideLang?: LanguageCode) => {
+      stopDemoTimerOnly();
+      const targetLang =
+        overrideLang ?? languagePrefsRef.current.callerLanguage;
+      const RecognitionCtor = getSpeechRecognitionConstructor();
+      if (!RecognitionCtor) {
+        setMicMessage(
+          "Your browser can't listen in this language. Please type what the caller says.",
+        );
+        setIsListening(false);
+        return;
+      }
 
-    try {
-      const recognition = new RecognitionCtor();
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.lang = 'en-IN';
+      try {
+        const recognition = new RecognitionCtor();
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.lang = targetLang;
 
-      recognition.onresult = (event) => {
-        let newFinal = '';
-        let interim = '';
+        recognition.onresult = (event) => {
+          let newFinal = '';
+          let interim = '';
 
-        for (let i = event.resultIndex; i < event.results.length; i += 1) {
-          const result = event.results[i];
-          const text = result[0]?.transcript ?? '';
-          if (result.isFinal) {
-            newFinal += `${text} `;
-          } else {
-            interim += text;
+          for (let i = event.resultIndex; i < event.results.length; i += 1) {
+            const result = event.results[i];
+            const text = result[0]?.transcript ?? '';
+            if (result.isFinal) {
+              newFinal += `${text} `;
+            } else {
+              interim += text;
+            }
           }
-        }
 
-        if (newFinal.trim()) {
-          setFinalTranscript((prev) =>
-            prev ? `${prev.trim()} ${newFinal.trim()}` : newFinal.trim(),
-          );
-        }
-        setInterimTranscript(interim.trim());
-      };
+          if (newFinal.trim()) {
+            setFinalTranscript((prev) =>
+              prev ? `${prev.trim()} ${newFinal.trim()}` : newFinal.trim(),
+            );
+          }
+          setInterimTranscript(interim.trim());
+        };
 
-      recognition.onerror = (event) => {
-        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-          shouldKeepListeningRef.current = false;
-          setIsListening(false);
-          setMicMessage(
-            'Microphone permission was blocked. You can still type or tap the quick chips below.',
-          );
-        } else if (event.error === 'audio-capture') {
-          shouldKeepListeningRef.current = false;
-          setIsListening(false);
-          setMicMessage(
-            'No microphone was detected. You can type or tap the quick chips below.',
-          );
-        }
-      };
+        recognition.onerror = (event) => {
+          if (event.error === 'language-not-supported') {
+            shouldKeepListeningRef.current = false;
+            setIsListening(false);
+            setMicMessage(
+              "Your browser can't listen in this language. Please type what the caller says.",
+            );
+          } else if (
+            event.error === 'not-allowed' ||
+            event.error === 'service-not-allowed'
+          ) {
+            shouldKeepListeningRef.current = false;
+            setIsListening(false);
+            setMicMessage(
+              'Microphone permission was blocked. You can still type or tap the quick chips below.',
+            );
+          } else if (event.error === 'audio-capture') {
+            shouldKeepListeningRef.current = false;
+            setIsListening(false);
+            setMicMessage(
+              'No microphone was detected. You can type or tap the quick chips below.',
+            );
+          }
+        };
 
-      recognition.onend = () => {
-        if (shouldKeepListeningRef.current) {
-          try {
-            recognition.start();
-          } catch {
+        recognition.onend = () => {
+          if (shouldKeepListeningRef.current) {
+            try {
+              recognition.start();
+            } catch {
+              setIsListening(false);
+            }
+          } else {
             setIsListening(false);
           }
-        } else {
-          setIsListening(false);
-        }
-      };
+        };
 
-      recognitionRef.current = recognition;
-      shouldKeepListeningRef.current = true;
-      setMicMessage(null);
-      setIsListening(true);
-      recognition.start();
-    } catch {
-      setIsListening(false);
-      setMicMessage(
-        'Could not start microphone listening. Use the text box or quick chips below.',
-      );
-    }
-  }, [stopDemoTimerOnly]);
+        recognitionRef.current = recognition;
+        shouldKeepListeningRef.current = true;
+        setMicMessage(null);
+        setIsListening(true);
+        recognition.start();
+      } catch {
+        shouldKeepListeningRef.current = false;
+        setIsListening(false);
+        setMicMessage(
+          targetLang !== 'en-IN'
+            ? "Your browser can't listen in this language. Please type what the caller says."
+            : 'Could not start microphone listening. Use the text box or quick chips below.',
+        );
+      }
+    },
+    [stopDemoTimerOnly],
+  );
+
+  const handleChangeCallerLanguage = useCallback(
+    (lang: LanguageCode) => {
+      const next: LanguagePreferences = {
+        ...languagePrefsRef.current,
+        callerLanguage: lang,
+      };
+      languagePrefsRef.current = next;
+      setLanguagePrefs(next);
+      saveLanguagePreferences(next);
+
+      if (isListeningRef.current) {
+        stopListeningHardwareOnly();
+        startRecognition(lang);
+      }
+    },
+    [startRecognition, stopListeningHardwareOnly],
+  );
+
+  const handleChangeReplyLanguage = useCallback(
+    (lang: LanguageCode) => {
+      const next: LanguagePreferences = {
+        ...languagePrefsRef.current,
+        replyLanguage: lang,
+      };
+      languagePrefsRef.current = next;
+      setLanguagePrefs(next);
+      saveLanguagePreferences(next);
+
+      const currentText = combinedTranscriptRef.current.trim();
+      if (currentText) {
+        void runServerAnalysis(currentText, {
+          force: true,
+          replyLanguageOverride: lang,
+        });
+      }
+    },
+    [runServerAnalysis],
+  );
 
   const cancelTwiceSpeak = useCallback(() => {
     speakSessionRef.current += 1;
@@ -342,17 +430,21 @@ export function App() {
       stopListeningHardwareOnly();
     }
 
-    const utterance = new SpeechSynthesisUtterance(TWICE_SPEAK_SCRIPT);
-    utterance.lang = 'en-IN';
+    const replyLang = languagePrefsRef.current.replyLanguage;
+    const resolved = buildUtteranceForLanguage(
+      window.speechSynthesis.getVoices(),
+      replyLang,
+      getTwiceSpeakScript(replyLang),
+      TWICE_SPEAK_SCRIPTS['en-IN'],
+    );
+
+    const utterance = new SpeechSynthesisUtterance(resolved.text);
+    utterance.lang = resolved.lang;
     utterance.rate = 0.95;
     utterance.volume = 1;
     utterance.pitch = 1;
-
-    const preferredVoice = pickIndianEnglishVoice(
-      window.speechSynthesis.getVoices(),
-    );
-    if (preferredVoice) {
-      utterance.voice = preferredVoice;
+    if (resolved.voice) {
+      utterance.voice = resolved.voice;
     }
 
     const resumeMicIfNeeded = () => {
@@ -404,7 +496,7 @@ export function App() {
       startRecognition();
     } else {
       setMicMessage(
-        'Voice recognition is unavailable in this browser. Type what the caller is saying or tap the quick chips below.',
+        "Your browser can't listen in this language. Please type what the caller says.",
       );
     }
   }, [cancelTwiceSpeak, speechSupported, startRecognition, stopDemoTimerOnly]);
@@ -532,6 +624,7 @@ export function App() {
     activeAnalysis.pressureScore >= 70;
   const isConfirmedScam =
     activeAnalysis.verdict === 'scam' || activeAnalysis.pressureScore >= 70;
+  const detectedLanguage = currentAiResult?.result.detectedLanguage;
 
   return (
     <div className="app-shell">
@@ -567,7 +660,7 @@ export function App() {
             className="btn btn-secondary"
             onClick={() => setSettingsOpen(true)}
           >
-            {trustedContact ? `Trusted: ${trustedContact.name}` : 'Trusted person'}
+            {trustedContact ? `Settings · ${trustedContact.name}` : 'Settings'}
           </button>
         </div>
       </header>
@@ -669,6 +762,7 @@ export function App() {
         ) : screen === 'after' ? (
           <AfterCallScreen
             trustedContact={trustedContact}
+            replyLanguage={languagePrefs.replyLanguage}
             onStartNewCall={handleReset}
           />
         ) : (
@@ -693,6 +787,7 @@ export function App() {
 
                 <LetTwiceSpeak
                   speakState={twiceSpeakState}
+                  replyLanguage={languagePrefs.replyLanguage}
                   onStartSpeak={handleStartTwiceSpeak}
                   onStopSpeak={handleStopTwiceSpeak}
                   onHangUp={handleHangUpAndStaySafe}
@@ -724,10 +819,23 @@ export function App() {
                     : isDemoRunning
                       ? 'Playing demo scam call…'
                       : isListening
-                        ? 'Listening live (English - India)'
+                        ? `Listening live (${languagePrefs.callerLanguage})`
                         : 'Microphone paused'}
                 </span>
               </div>
+
+              {detectedLanguage ? (
+                <span className="detected-lang-chip" aria-live="polite">
+                  Language detected: {detectedLanguage}
+                </span>
+              ) : null}
+
+              <LanguagePickers
+                value={languagePrefs}
+                onChangeCallerLanguage={handleChangeCallerLanguage}
+                onChangeReplyLanguage={handleChangeReplyLanguage}
+                compact
+              />
 
               <div className="listen-controls">
                 {isDemoRunning ? (
@@ -760,7 +868,7 @@ export function App() {
                   <button
                     type="button"
                     className="btn btn-primary"
-                    onClick={startRecognition}
+                    onClick={() => startRecognition()}
                   >
                     Use mic
                   </button>
@@ -827,6 +935,9 @@ export function App() {
       <TrustedContactDialog
         open={settingsOpen}
         initialContact={trustedContact}
+        languagePrefs={languagePrefs}
+        onChangeCallerLanguage={handleChangeCallerLanguage}
+        onChangeReplyLanguage={handleChangeReplyLanguage}
         onSave={handleSaveContact}
         onClear={handleClearContact}
         onClose={() => setSettingsOpen(false)}

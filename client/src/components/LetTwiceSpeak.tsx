@@ -1,13 +1,15 @@
 import { useEffect, useRef } from 'react';
+import type { LanguageCode } from '../lib/languages';
 import {
+  getTwiceSpeakScript,
   isSpeechSynthesisAvailable,
-  TWICE_SPEAK_SCRIPT,
 } from '../lib/twiceSpeak';
 
 export type TwiceSpeakState = 'idle' | 'speaking' | 'finished' | 'unsupported';
 
 interface LetTwiceSpeakProps {
   speakState: TwiceSpeakState;
+  replyLanguage: LanguageCode;
   onStartSpeak: () => void;
   onStopSpeak: () => void;
   onHangUp: () => void;
@@ -15,6 +17,7 @@ interface LetTwiceSpeakProps {
 
 export function LetTwiceSpeak({
   speakState,
+  replyLanguage,
   onStartSpeak,
   onStopSpeak,
   onHangUp,
@@ -35,7 +38,9 @@ export function LetTwiceSpeak({
     return (
       <div className="speak-fallback-box" aria-live="polite">
         <span className="speak-fallback-label">Read this out loud</span>
-        <p className="speak-fallback-script">&ldquo;{TWICE_SPEAK_SCRIPT}&rdquo;</p>
+        <p className="speak-fallback-script">
+          &ldquo;{getTwiceSpeakScript(replyLanguage)}&rdquo;
+        </p>
       </div>
     );
   }

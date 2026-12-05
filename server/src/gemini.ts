@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { analyzeLocally } from '../../shared/detector.js';
+import { getLanguageInfo } from '../../shared/languages.js';
 import type { AnalyzeApiResponse } from '../../shared/types.js';
 import {
   parseAndValidateAnalysisResult,
@@ -15,10 +16,13 @@ const SYSTEM_INSTRUCTION = [
   'sending fake warrants or arrest notices on WhatsApp; forcing the victim to stay on a video or voice call;',
   'demanding secrecy from family; and asking for money transfer to a "safe account" or RBI account for "verification".',
   'Key facts: no "digital arrest" exists in Indian law, and no government agency or police officer ever asks for money on a call.',
-  'Analyze the call transcript (and any uploaded notice/warrant screenshot).',
+  'The transcript may be in any Indian language, mixed language, or transliterated (such as Hinglish or Tanglish).',
+  'Detect the digital arrest pattern in any language.',
+  'Write nextMove, counterLine, calmMessage, and tacticsDetected in the requested replyLanguage, using simple everyday words with no technical or legal jargon.',
   'Predict the scammer\'s next move in nextMove (max 15 words).',
-  'Provide a short counterLine sentence the user can read aloud to end the call.',
-  'Return strict JSON only matching the schema, written in plain, reassuring English with zero technical jargon.',
+  'Keep stage and verdict as the exact English enum values.',
+  'Set detectedLanguage to the short English name of the primary language spoken in the transcript (for example: "English", "Hindi", "Hinglish", "Tamil", "Telugu", "Kannada", "Malayalam", "Marathi", "Bengali", "Gujarati", "Punjabi", or "Urdu").',
+  'Return strict JSON only matching the schema.',
 ].join(' ');
 
 const ANALYSIS_JSON_SCHEMA = {
@@ -36,15 +40,18 @@ const ANALYSIS_JSON_SCHEMA = {
     tacticsDetected: {
       type: 'array',
       items: { type: 'string' },
-      description: 'Short plain-English descriptions of manipulation tactics observed.',
+      description:
+        'Short descriptions of manipulation tactics observed, written in replyLanguage.',
     },
     nextMove: {
       type: 'string',
-      description: 'What the caller will likely try next, max 15 words.',
+      description:
+        'What the caller will likely try next, max 15 words, written in replyLanguage.',
     },
     counterLine: {
       type: 'string',
-      description: 'A short plain-English sentence the user can say to end the call.',
+      description:
+        'A short sentence the user can say to end the call, written in replyLanguage.',
     },
     verdict: {
       type: 'string',
@@ -53,7 +60,13 @@ const ANALYSIS_JSON_SCHEMA = {
     },
     calmMessage: {
       type: 'string',
-      description: 'Short, warm, calming reassurance for an elderly listener.',
+      description:
+        'Short, warm, calming reassurance for an elderly listener, written in replyLanguage.',
+    },
+    detectedLanguage: {
+      type: 'string',
+      description:
+        'Short English name of the language detected in the transcript (e.g., "Hindi", "English", "Tamil", "Hinglish").',
     },
   },
   required: [
@@ -64,6 +77,7 @@ const ANALYSIS_JSON_SCHEMA = {
     'counterLine',
     'verdict',
     'calmMessage',
+    'detectedLanguage',
   ],
 };
 
@@ -111,14 +125,21 @@ export async function analyzeWithGeminiOrFallback(
 
   const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
   const ai = getClient(apiKey);
+  const callerLang = getLanguageInfo(request.callerLanguage);
+  const replyLang = getLanguageInfo(request.replyLanguage);
+
+  const languageDirective = [
+    `Expected caller language hint: ${callerLang.englishName} (${callerLang.code}).`,
+    `Required replyLanguage for nextMove, counterLine, calmMessage, and tacticsDetected: ${replyLang.label} (${replyLang.code}).`,
+  ].join('\n');
 
   const promptText = request.transcript
-    ? `Call transcript so far:\n"""\n${request.transcript}\n"""\n${
+    ? `${languageDirective}\n\nCall transcript so far:\n"""\n${request.transcript}\n"""\n${
         request.image
           ? '\nThe user also uploaded a screenshot of a notice/warrant sent by the caller. Inspect it for fake stamps, fake CBI/police/court headers, or payment demands.'
           : ''
       }`
-    : 'The user uploaded a screenshot of a notice/warrant sent on WhatsApp during a suspicious call. Inspect it carefully for digital arrest scam signs and predict what the caller will try next.';
+    : `${languageDirective}\n\nThe user uploaded a screenshot of a notice/warrant sent on WhatsApp during a suspicious call. Inspect it carefully for digital arrest scam signs and predict what the caller will try next.`;
 
   const input = request.image
     ? [

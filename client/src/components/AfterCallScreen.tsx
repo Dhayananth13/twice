@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react';
 import type { TrustedContact } from '@shared/types';
+import {
+  AFTER_CALL_SPEECH_SCRIPTS,
+  type LanguageCode,
+} from '../lib/languages';
 import { normalizePhoneForTel } from '../lib/trustedContact';
+import { buildUtteranceForLanguage } from '../lib/twiceSpeak';
 
 interface AfterCallScreenProps {
   trustedContact: TrustedContact | null;
+  replyLanguage: LanguageCode;
   onStartNewCall: () => void;
 }
 
@@ -15,6 +21,7 @@ const SAFETY_FACTS = [
 
 export function AfterCallScreen({
   trustedContact,
+  replyLanguage,
   onStartNewCall,
 }: AfterCallScreenProps) {
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -40,25 +47,21 @@ export function AfterCallScreen({
 
     window.speechSynthesis.cancel();
 
-    const textToRead = [
-      'You did the right thing by hanging up. Take a deep breath. You are safe and you are not in trouble.',
-      "Remember these three facts. First: No 'digital arrest' exists in Indian law.",
-      'Second: Real police never ask for money on a call.',
-      'Third: You can always hang up and call back on an official number.',
-      'If you shared any bank details or sent money, call 1930 right away, or report at cybercrime.gov.in and Sanchar Saathi Chakshu.',
-    ].join(' ');
+    const localized = AFTER_CALL_SPEECH_SCRIPTS[replyLanguage];
+    const english = AFTER_CALL_SPEECH_SCRIPTS['en-IN'];
+    const resolved = buildUtteranceForLanguage(
+      window.speechSynthesis.getVoices(),
+      replyLanguage,
+      localized,
+      english,
+    );
 
-    const utterance = new SpeechSynthesisUtterance(textToRead);
+    const utterance = new SpeechSynthesisUtterance(resolved.text);
     utterance.rate = 0.85;
     utterance.pitch = 1.0;
-    utterance.lang = 'en-IN';
-
-    const voices = window.speechSynthesis.getVoices();
-    const preferredVoice =
-      voices.find((v) => v.lang.toLowerCase() === 'en-in') ??
-      voices.find((v) => v.lang.toLowerCase().startsWith('en'));
-    if (preferredVoice) {
-      utterance.voice = preferredVoice;
+    utterance.lang = resolved.lang;
+    if (resolved.voice) {
+      utterance.voice = resolved.voice;
     }
 
     utterance.onend = () => setIsSpeaking(false);

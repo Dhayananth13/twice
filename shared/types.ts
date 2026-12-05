@@ -1,3 +1,5 @@
+import type { LanguageCode } from './languages.js';
+
 export type TacticCategory = 'AUTHORITY' | 'FEAR' | 'SECRECY' | 'PAYMENT';
 
 export type ScamStage =
@@ -17,11 +19,14 @@ export interface AnalysisResult {
   counterLine: string;
   verdict: Verdict;
   calmMessage: string;
+  detectedLanguage?: string;
 }
 
 export interface AnalyzeRequest {
   transcript: string;
   image?: string;
+  callerLanguage?: LanguageCode;
+  replyLanguage?: LanguageCode;
 }
 
 export interface AnalyzeApiResponse extends AnalysisResult {

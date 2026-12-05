@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isSupportedLanguageCode,
+  SUPPORTED_LANGUAGES,
+} from '../shared/languages.js';
+import {
   MAX_TRANSCRIPT_CHARS,
   parseAndValidateAnalysisResult,
   validateAnalyzeRequest,
@@ -92,5 +96,66 @@ describe('parseAndValidateAnalysisResult', () => {
       parseAndValidateAnalysisResult({ ...validPayload, nextMove: '   ' }),
     ).toBeNull();
     expect(parseAndValidateAnalysisResult('not json at all')).toBeNull();
+  });
+
+  it('preserves detectedLanguage when present', () => {
+    const parsed = parseAndValidateAnalysisResult({
+      ...validPayload,
+      detectedLanguage: 'Hindi',
+    });
+    expect(parsed?.detectedLanguage).toBe('Hindi');
+  });
+});
+
+describe('language list validation', () => {
+  it('supports all 11 Indian languages with English and native script labels', () => {
+    expect(SUPPORTED_LANGUAGES.map((l) => l.code)).toEqual([
+      'en-IN',
+      'hi-IN',
+      'ta-IN',
+      'te-IN',
+      'kn-IN',
+      'ml-IN',
+      'mr-IN',
+      'bn-IN',
+      'gu-IN',
+      'pa-IN',
+      'ur-IN',
+    ]);
+    expect(isSupportedLanguageCode('ta-IN')).toBe(true);
+    expect(isSupportedLanguageCode('fr-FR')).toBe(false);
+    expect(isSupportedLanguageCode(null)).toBe(false);
+  });
+
+  it('defaults callerLanguage and replyLanguage to en-IN and rejects unsupported codes', () => {
+    const defaulted = validateAnalyzeRequest({ transcript: 'Hello CBI' });
+    expect(defaulted.ok).toBe(true);
+    if (defaulted.ok) {
+      expect(defaulted.value.callerLanguage).toBe('en-IN');
+      expect(defaulted.value.replyLanguage).toBe('en-IN');
+    }
+
+    const custom = validateAnalyzeRequest({
+      transcript: 'नमस्ते',
+      callerLanguage: 'hi-IN',
+      replyLanguage: 'ta-IN',
+    });
+    expect(custom.ok).toBe(true);
+    if (custom.ok) {
+      expect(custom.value.callerLanguage).toBe('hi-IN');
+      expect(custom.value.replyLanguage).toBe('ta-IN');
+    }
+
+    const invalidCaller = validateAnalyzeRequest({
+      transcript: 'Hello',
+      callerLanguage: 'es-ES',
+    });
+    expect(invalidCaller.ok).toBe(false);
+
+    const invalidReply = validateAnalyzeRequest({
+      transcript: 'Hello',
+      replyLanguage: 'xx-YY',
+    });
+    expect(invalidReply.ok).toBe(false);
   });
 });

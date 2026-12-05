@@ -1,10 +1,15 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import type { TrustedContact } from '@shared/types';
+import type { LanguageCode, LanguagePreferences } from '../lib/languages';
 import { isValidInternationalPhone } from '../lib/trustedContact';
+import { LanguagePickers } from './LanguagePickers';
 
 interface TrustedContactDialogProps {
   open: boolean;
   initialContact: TrustedContact | null;
+  languagePrefs: LanguagePreferences;
+  onChangeCallerLanguage: (lang: LanguageCode) => void;
+  onChangeReplyLanguage: (lang: LanguageCode) => void;
   onSave: (contact: TrustedContact) => void;
   onClear: () => void;
   onClose: () => void;
@@ -13,6 +18,9 @@ interface TrustedContactDialogProps {
 export function TrustedContactDialog({
   open,
   initialContact,
+  languagePrefs,
+  onChangeCallerLanguage,
+  onChangeReplyLanguage,
   onSave,
   onClear,
   onClose,
@@ -74,18 +82,30 @@ export function TrustedContactDialog({
     >
       <div className="dialog-header">
         <h2 id={titleId} className="dialog-title">
-          Trusted Person Settings
+          Settings
         </h2>
         <button
           type="button"
           className="btn btn-ghost dialog-close-btn"
           onClick={onClose}
-          aria-label="Close trusted person settings"
+          aria-label="Close settings"
         >
           Close
         </button>
       </div>
 
+      <div className="dialog-section">
+        <h3 className="dialog-section-title">Languages</h3>
+        <LanguagePickers
+          value={languagePrefs}
+          onChangeCallerLanguage={onChangeCallerLanguage}
+          onChangeReplyLanguage={onChangeReplyLanguage}
+        />
+      </div>
+
+      <div className="dialog-divider" />
+
+      <h3 className="dialog-section-title">Trusted Person</h3>
       <p className="dialog-intro">
         Save one family member or close friend. During a scary call, one tap
         sends them a WhatsApp alert or starts a phone call so you are never

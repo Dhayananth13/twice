@@ -1,3 +1,8 @@
+import {
+  DEFAULT_LANGUAGE,
+  isSupportedLanguageCode,
+  type LanguageCode,
+} from './languages.js';
 import type { AnalysisResult, ScamStage, Verdict } from './types.js';
 
 export const MAX_TRANSCRIPT_CHARS = 15_000;
@@ -27,6 +32,8 @@ export interface ParsedImageInput {
 export interface ValidatedAnalyzeRequest {
   transcript: string;
   image?: ParsedImageInput;
+  callerLanguage: LanguageCode;
+  replyLanguage: LanguageCode;
 }
 
 export type RequestValidationResult =
@@ -106,6 +113,28 @@ export function validateAnalyzeRequest(body: unknown): RequestValidationResult {
     parsedImage = parsed;
   }
 
+  let callerLanguage: LanguageCode = DEFAULT_LANGUAGE;
+  if (record.callerLanguage !== undefined && record.callerLanguage !== null) {
+    if (!isSupportedLanguageCode(record.callerLanguage)) {
+      return {
+        ok: false,
+        error: 'callerLanguage must be one of the supported language codes.',
+      };
+    }
+    callerLanguage = record.callerLanguage;
+  }
+
+  let replyLanguage: LanguageCode = DEFAULT_LANGUAGE;
+  if (record.replyLanguage !== undefined && record.replyLanguage !== null) {
+    if (!isSupportedLanguageCode(record.replyLanguage)) {
+      return {
+        ok: false,
+        error: 'replyLanguage must be one of the supported language codes.',
+      };
+    }
+    replyLanguage = record.replyLanguage;
+  }
+
   if (!transcript && !parsedImage) {
     return {
       ok: false,
@@ -118,6 +147,8 @@ export function validateAnalyzeRequest(body: unknown): RequestValidationResult {
     value: {
       transcript,
       image: parsedImage,
+      callerLanguage,
+      replyLanguage,
     },
   };
 }
@@ -185,6 +216,11 @@ export function parseAndValidateAnalysisResult(
     return null;
   }
 
+  const detectedLanguage =
+    typeof record.detectedLanguage === 'string' && record.detectedLanguage.trim()
+      ? record.detectedLanguage.trim().slice(0, 60)
+      : undefined;
+
   return {
     pressureScore,
     stage: stage as ScamStage,
@@ -193,5 +229,6 @@ export function parseAndValidateAnalysisResult(
     counterLine: counterLine.slice(0, 180),
     verdict: verdict as Verdict,
     calmMessage: calmMessage.slice(0, 240),
+    ...(detectedLanguage ? { detectedLanguage } : {}),
   };
 }

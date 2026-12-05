@@ -22,6 +22,7 @@ const RAW_RULES: readonly {
     category: 'AUTHORITY',
     label: 'Fake authority claim',
     phrases: [
+      // English
       'enforcement directorate',
       'supreme court',
       'cyber crime',
@@ -41,12 +42,40 @@ const RAW_RULES: readonly {
       'ips',
       'fedex',
       'dhl',
+      // Hindi (Devanagari & romanised)
+      'पुलिस',
+      'सीबीआई',
+      'कस्टम्स',
+      'अधिकारी',
+      'कोर्ट',
+      'आरबीआई',
+      'थानेदार',
+      'adhikari',
+      'thanedar',
+      'pulice',
+      // Tamil
+      'காவல்துறை',
+      'போலீஸ்',
+      'சிபிஐ',
+      'அதிகாரி',
+      'நீதிமன்றம்',
+      // Telugu
+      'పోలీసు',
+      'సిబిఐ',
+      'అధికారి',
+      'కోర్టు',
+      // Kannada
+      'ಪೊಲೀಸ್',
+      'ಸಿಬಿಐ',
+      'ಅಧಿಕಾರಿ',
+      'ನ್ಯಾಯಾಲಯ',
     ],
   },
   {
     category: 'FEAR',
     label: 'Fear & threat tactics',
     phrases: [
+      // English
       'money laundering',
       'digital arrest',
       'non-bailable',
@@ -67,12 +96,48 @@ const RAW_RULES: readonly {
       'case',
       'sim',
       'fir',
+      // Hindi (Devanagari & romanised)
+      'गिरफ्तार',
+      'गिरफ्तारी',
+      'वारंट',
+      'मुकदमा',
+      'ड्रग्स',
+      'पार्सल',
+      'आधार',
+      'मनी लॉन्ड्रिंग',
+      'जुर्म',
+      'केस',
+      'giraftar',
+      'giraftari',
+      'warant',
+      'mukadma',
+      'apradh',
+      // Tamil
+      'கைது',
+      'வாரண்ட்',
+      'வழக்கு',
+      'போதைப்பொருள்',
+      'பார்சல்',
+      'kaidhu',
+      // Telugu
+      'అరెస్టు',
+      'వారెంట్',
+      'కేసు',
+      'డ్రగ్స్',
+      'పార్శిల్',
+      // Kannada
+      'ಬಂಧನ',
+      'ವಾರೆಂಟ್',
+      'ಕೇಸ್',
+      'ಡ್ರಗ್ಸ್',
+      'ಪಾರ್ಸೆಲ್',
     ],
   },
   {
     category: 'SECRECY',
     label: 'Secrecy & isolation',
     phrases: [
+      // English
       "don't tell anyone",
       'do not tell anyone',
       "don't tell your family",
@@ -93,12 +158,40 @@ const RAW_RULES: readonly {
       'tell nobody',
       'no one else',
       'confidential',
+      // Hindi (Devanagari & romanised)
+      'किसी को मत बताना',
+      'किसी को मत बोलना',
+      'परिवार को मत बताना',
+      'फोन मत काटना',
+      'कॉल मत काटना',
+      'चुप रहो',
+      'kisi ko mat batana',
+      'kisi ko mat bolna',
+      'parivar ko mat batana',
+      'ghar walon ko mat batana',
+      'call mat katna',
+      'phone mat katna',
+      'disconnect mat karna',
+      // Tamil
+      'யாரிடமும் சொல்லாதே',
+      'யாருக்கும் சொல்லாதீங்க',
+      'போனை வைக்காதே',
+      'yaaridamum sollatha',
+      // Telugu
+      'ఎవరికీ చెప్పకండి',
+      'ఫోన్ కట్ చేయకండి',
+      'evariki cheppakandi',
+      // Kannada
+      'ಯಾರಿಗೂ ಹೇಳಬೇಡಿ',
+      'ಕರೆ ಕಟ್ ಮಾಡಬೇಡಿ',
+      'yarigu helabedi',
     ],
   },
   {
     category: 'PAYMENT',
     label: 'Payment / "verification" demand',
     phrases: [
+      // English
       'verification amount',
       'security deposit',
       'clear my name',
@@ -119,6 +212,35 @@ const RAW_RULES: readonly {
       'imps',
       'fine',
       'pay',
+      // Hindi (Devanagari & romanised)
+      'पैसे भेजो',
+      'पैसे ट्रांसफर',
+      'रुपये भेजो',
+      'सुरक्षित खाता',
+      'वेरिफिकेशन',
+      'यूपीआई',
+      'जुर्माना',
+      'paise bhejo',
+      'paise transfer',
+      'paise daalo',
+      'rupaye bhejo',
+      'surakshit khata',
+      'jurmana',
+      // Tamil
+      'பணம் அனுப்பு',
+      'பணம் செலுத்து',
+      'அபராதம்',
+      'panam anuppu',
+      // Telugu
+      'డబ్బులు పంపండి',
+      'డబ్బు ట్రాన్స్ఫర్',
+      'జరిమానా',
+      'dabbulu pampandi',
+      // Kannada
+      'ಹಣ ಕಳುಹಿಸಿ',
+      'ಹಣ ವರ್ಗಾವಣೆ',
+      'ದಂಡ',
+      'hana kaluhisi',
     ],
   },
 ];
@@ -127,13 +249,24 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function buildPhraseRegex(phrase: string): RegExp {
+  const escaped = escapeRegExp(phrase);
+  if (/^[a-z0-9\s'-]+$/i.test(phrase)) {
+    return new RegExp(`\\b${escaped}\\b`, 'gi');
+  }
+  return new RegExp(
+    `(?<![\\p{L}\\p{M}\\p{N}])${escaped}(?![\\p{L}\\p{M}\\p{N}])`,
+    'giu',
+  );
+}
+
 // Sort longest phrase first so multi-word tactics match before single words.
 const RULES: readonly RulePattern[] = RAW_RULES.flatMap((group) =>
   group.phrases.map((phrase) => ({
     category: group.category,
     label: group.label,
     phrase,
-    regex: new RegExp(`\\b${escapeRegExp(phrase)}\\b`, 'gi'),
+    regex: buildPhraseRegex(phrase),
   })),
 ).sort((a, b) => b.phrase.length - a.phrase.length);
 
@@ -361,5 +494,6 @@ export function mergeAnalysisResults(
     verdict,
     calmMessage:
       localIsFurther && pressureScore >= 70 ? local.calmMessage : ai.calmMessage,
+    ...(ai.detectedLanguage ? { detectedLanguage: ai.detectedLanguage } : {}),
   };
 }
