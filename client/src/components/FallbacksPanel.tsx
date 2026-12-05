@@ -69,7 +69,7 @@ export function FallbacksPanel({
 
       <form onSubmit={handleSubmitText} className="manual-form">
         <label htmlFor={textareaId} className="field-label">
-          Type what the caller is saying
+          Paste a suspicious message, or type what the caller is saying
         </label>
         <textarea
           id={textareaId}
@@ -91,7 +91,7 @@ export function FallbacksPanel({
         <label htmlFor={fileId} className="btn btn-secondary upload-label">
           {isAnalyzingImage
             ? 'Checking screenshot with AI…'
-            : 'Upload notice or warrant screenshot'}
+            : 'Upload a screenshot (message, warrant or notice)'}
         </label>
         <input
           id={fileId}
