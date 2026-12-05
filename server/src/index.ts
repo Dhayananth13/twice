@@ -1,0 +1,80 @@
+import 'dotenv/config';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express, { type NextFunction, type Request, type Response } from 'express';
+import { validateAnalyzeRequest } from '../../shared/validation.js';
+import { analyzeWithGeminiOrFallback } from './gemini.js';
+import { createRateLimiter } from './rateLimit.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+// Compiled output lives at server/dist/server/src/index.js; client dist is at client/dist
+const CLIENT_DIST_DIR = path.resolve(__dirname, '../../../../client/dist');
+
+const app = express();
+const port = Number(process.env.PORT) || 8080;
+
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  next();
+});
+
+app.use(express.json({ limit: '6mb' }));
+
+// Handle malformed JSON request bodies cleanly
+app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
+  if (err && typeof err === 'object' && 'type' in err && err.type === 'entity.parse.failed') {
+    res.status(400).json({ error: 'Invalid JSON payload.' });
+    return;
+  }
+  if (err && typeof err === 'object' && 'type' in err && err.type === 'entity.too.large') {
+    res.status(413).json({ error: 'Request payload is too large (max 6 MB).' });
+    return;
+  }
+  next(err);
+});
+
+const analyzeRateLimiter = createRateLimiter({
+  windowMs: 60_000,
+  maxRequests: 30,
+});
+
+app.get('/api/health', (_req, res) => {
+  const key = process.env.GEMINI_API_KEY?.trim();
+  res.json({
+    ok: true,
+    geminiConfigured: Boolean(key && key !== 'your_gemini_api_key_here'),
+  });
+});
+
+app.post('/api/analyze', analyzeRateLimiter, async (req, res) => {
+  const validation = validateAnalyzeRequest(req.body);
+  if (!validation.ok) {
+    res.status(400).json({ error: validation.error });
+    return;
+  }
+
+  const result = await analyzeWithGeminiOrFallback(validation.value);
+  res.json(result);
+});
+
+if (fs.existsSync(CLIENT_DIST_DIR)) {
+  app.use(express.static(CLIENT_DIST_DIR));
+
+  app.get('/{*splat}', (req, res, next) => {
+    if (req.path.startsWith('/api/')) {
+      next();
+      return;
+    }
+    res.sendFile(path.join(CLIENT_DIST_DIR, 'index.html'));
+  });
+}
+
+app.listen(port, '0.0.0.0', () => {
+  console.log(`Twice server listening on http://0.0.0.0:${port}`);
+});

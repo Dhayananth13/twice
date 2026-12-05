@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { analyzeLocally } from '@shared/detector';
+import type { AnalysisResult } from '@shared/types';
+import { analyzeCall } from './lib/analyzeClient';
 import { triggerScamAlertFeedback } from './lib/audioAlert';
 import {
   getSpeechRecognitionConstructor,
   isSpeechRecognitionSupported,
   type SpeechRecognitionLike,
 } from './lib/speech';
+import { NextMoveCard } from './components/NextMoveCard';
 import { PressureGauge } from './components/PressureGauge';
 import { ScamScriptBar } from './components/ScamScriptBar';
 import { TranscriptCard } from './components/TranscriptCard';
 
 type Screen = 'home' | 'listen';
+
+const ANALYZE_INTERVAL_MS = 6000;
 
 export function App() {
   const [screen, setScreen] = useState<Screen>('home');
@@ -19,9 +24,18 @@ export function App() {
   const [interimTranscript, setInterimTranscript] = useState('');
   const [micMessage, setMicMessage] = useState<string | null>(null);
 
+  const [aiAnalysis, setAiAnalysis] = useState<AnalysisResult | null>(null);
+  const [analysisSource, setAnalysisSource] = useState<
+    'gemini' | 'fallback' | 'local'
+  >('local');
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const shouldKeepListeningRef = useRef(false);
   const alertFiredRef = useRef(false);
+  const lastSentTranscriptRef = useRef('');
+  const inFlightRef = useRef(false);
+  const sessionIdRef = useRef(0);
 
   const speechSupported = useMemo(() => isSpeechRecognitionSupported(), []);
 
@@ -29,10 +43,62 @@ export function App() {
     return [finalTranscript, interimTranscript].filter(Boolean).join(' ').trim();
   }, [finalTranscript, interimTranscript]);
 
-  const analysis = useMemo(
+  const localAnalysis = useMemo(
     () => analyzeLocally(combinedTranscript),
     [combinedTranscript],
   );
+
+  // Use the latest AI analysis when available; boost score/stage if local detector spotted newer escalation.
+  const activeAnalysis: AnalysisResult = useMemo(() => {
+    if (!aiAnalysis) return localAnalysis;
+    const score = Math.max(aiAnalysis.pressureScore, localAnalysis.pressureScore);
+    return {
+      ...aiAnalysis,
+      pressureScore: score,
+      verdict:
+        score >= 70
+          ? 'scam'
+          : aiAnalysis.verdict === 'unclear' && localAnalysis.verdict !== 'unclear'
+            ? localAnalysis.verdict
+            : aiAnalysis.verdict,
+    };
+  }, [aiAnalysis, localAnalysis]);
+
+  const combinedTranscriptRef = useRef(combinedTranscript);
+  combinedTranscriptRef.current = combinedTranscript;
+
+  const runServerAnalysis = useCallback(async (transcriptText: string) => {
+    const trimmed = transcriptText.trim();
+    if (!trimmed || inFlightRef.current) return;
+
+    const sessionAtStart = sessionIdRef.current;
+    inFlightRef.current = true;
+    lastSentTranscriptRef.current = trimmed;
+    setIsAnalyzing(true);
+
+    try {
+      const result = await analyzeCall({ transcript: trimmed });
+      if (sessionIdRef.current !== sessionAtStart) return;
+      setAiAnalysis(result);
+      setAnalysisSource(result.source);
+    } finally {
+      inFlightRef.current = false;
+      setIsAnalyzing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (screen !== 'listen') return;
+
+    const intervalId = setInterval(() => {
+      const current = combinedTranscriptRef.current.trim();
+      if (current && current !== lastSentTranscriptRef.current) {
+        void runServerAnalysis(current);
+      }
+    }, ANALYZE_INTERVAL_MS);
+
+    return () => clearInterval(intervalId);
+  }, [screen, runServerAnalysis]);
 
   const stopListening = useCallback(() => {
     shouldKeepListeningRef.current = false;
@@ -125,7 +191,11 @@ export function App() {
   }, []);
 
   const handleStartListenMode = useCallback(() => {
+    sessionIdRef.current += 1;
     alertFiredRef.current = false;
+    lastSentTranscriptRef.current = '';
+    setAiAnalysis(null);
+    setAnalysisSource('local');
     setScreen('listen');
     if (speechSupported) {
       startRecognition();
@@ -138,21 +208,25 @@ export function App() {
 
   const handleReset = useCallback(() => {
     stopListening();
+    sessionIdRef.current += 1;
     alertFiredRef.current = false;
+    lastSentTranscriptRef.current = '';
     setFinalTranscript('');
     setInterimTranscript('');
+    setAiAnalysis(null);
+    setAnalysisSource('local');
     setMicMessage(null);
     setScreen('home');
   }, [stopListening]);
 
   useEffect(() => {
-    if (analysis.pressureScore >= 70 && !alertFiredRef.current) {
+    if (activeAnalysis.pressureScore >= 70 && !alertFiredRef.current) {
       alertFiredRef.current = true;
       triggerScamAlertFeedback();
-    } else if (analysis.pressureScore < 50) {
+    } else if (activeAnalysis.pressureScore < 50) {
       alertFiredRef.current = false;
     }
-  }, [analysis.pressureScore]);
+  }, [activeAnalysis.pressureScore]);
 
   useEffect(() => {
     return () => {
@@ -228,7 +302,7 @@ export function App() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <h1 className="visually-hidden">Twice Live Call Shield</h1>
 
-            {analysis.pressureScore >= 70 ? (
+            {activeAnalysis.pressureScore >= 70 ? (
               <div className="scam-banner" role="alert">
                 <p className="scam-banner-headline">
                   This is a SCAM. Hang up now. You are not in trouble.
@@ -238,7 +312,7 @@ export function App() {
                     What you can say right now
                   </span>
                   <p className="counter-line-text">
-                    &ldquo;{analysis.counterLine}&rdquo;
+                    &ldquo;{activeAnalysis.counterLine}&rdquo;
                   </p>
                 </div>
               </div>
@@ -293,23 +367,20 @@ export function App() {
 
             <div className="dashboard-grid">
               <PressureGauge
-                score={analysis.pressureScore}
-                verdict={analysis.verdict}
+                score={activeAnalysis.pressureScore}
+                verdict={activeAnalysis.verdict}
               />
 
-              <section className="card" aria-labelledby="calm-heading">
-                <h2 id="calm-heading" className="card-title">
-                  Right Now
-                </h2>
-                <div className="calm-note" aria-live="polite">
-                  {analysis.calmMessage}
-                </div>
-              </section>
+              <NextMoveCard
+                analysis={activeAnalysis}
+                source={analysisSource}
+                isAnalyzing={isAnalyzing}
+              />
             </div>
 
             <ScamScriptBar
-              currentStage={analysis.stage}
-              pressureScore={analysis.pressureScore}
+              currentStage={activeAnalysis.stage}
+              pressureScore={activeAnalysis.pressureScore}
             />
 
             <TranscriptCard

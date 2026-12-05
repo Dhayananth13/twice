@@ -595,6 +595,75 @@ a {
   font-size: 0.95rem;
 }
 
+/* Their Next Move Prominent Card */
+.next-move-card {
+  background: linear-gradient(145deg, #17305a 0%, #102344 100%);
+  border: 2px solid var(--accent-blue);
+  border-radius: 20px;
+  padding: 1.25rem;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.45);
+}
+
+.next-move-card.high-risk {
+  border-color: #f87171;
+  background: linear-gradient(145deg, #2b1a2d 0%, #17213e 100%);
+}
+
+.next-move-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.next-move-label {
+  margin-bottom: 0;
+}
+
+.source-pill {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(96, 165, 250, 0.18);
+  color: #bfdbfe;
+  border: 1px solid rgba(96, 165, 250, 0.35);
+}
+
+.next-move-headline {
+  font-size: 1.28rem;
+  font-weight: 800;
+  line-height: 1.35;
+  color: #ffffff;
+  margin-bottom: 0.65rem;
+}
+
+.next-move-calm {
+  color: var(--text-muted);
+  margin-bottom: 0.75rem;
+}
+
+.tactics-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.tactic-chip {
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.35rem 0.75rem;
+  border-radius: 10px;
+  background: rgba(9, 20, 40, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: var(--text-light);
+}
+
 .visually-hidden:where(:not(:focus-within, :active)) {
   position: absolute !important;
   clip-path: inset(50%) !important;
