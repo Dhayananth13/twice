@@ -165,8 +165,7 @@ describe('mergeAnalysisResults', () => {
 
 describe('buildWhatsAppAlertMessage', () => {
   it('never repeats "they" when joining payment and secrecy details', () => {
-    const transcript =
-      "This is CBI. Transfer money now and don't tell anyone.";
+    const transcript = "This is CBI. Transfer money now and don't tell anyone.";
     const analysis = analyzeLocally(transcript);
     const msg = buildWhatsAppAlertMessage(analysis, transcript);
 

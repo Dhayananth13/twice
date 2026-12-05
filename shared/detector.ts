@@ -277,6 +277,9 @@ interface SpanMatch {
   phrase: string;
 }
 
+/**
+ * Finds non-overlapping digital-arrest tactic phrase matches in transcript text.
+ */
 export function findTacticMatches(text: string): SpanMatch[] {
   if (!text.trim()) return [];
 
@@ -307,6 +310,9 @@ export function findTacticMatches(text: string): SpanMatch[] {
   return matches.sort((a, b) => a.start - b.start);
 }
 
+/**
+ * Splits a transcript string into plain text and tagged tactic tokens for inline highlighting.
+ */
 export function tokenizeTranscript(text: string): HighlightToken[] {
   if (!text) return [];
   const matches = findTacticMatches(text);
@@ -336,6 +342,9 @@ export function tokenizeTranscript(text: string): HighlightToken[] {
 const TRUST_DETAIL_REGEX =
   /\b(badge|id number|case number|employee id|verification|recording|statement|aadhaar|parcel|sim)\b/i;
 
+/**
+ * Determines the current stage along the 5-step digital arrest script.
+ */
 export function determineStage(
   categories: ReadonlySet<TacticCategory>,
   authorityCount: number,
@@ -354,11 +363,13 @@ export function determineStage(
 }
 
 const CANNED_NEXT_MOVE: Record<ScamStage, string> = {
-  approach: 'They will quote fake IDs or claim your Aadhaar or parcel is in trouble.',
+  approach:
+    'They will quote fake IDs or claim your Aadhaar or parcel is in trouble.',
   trust: 'They will threaten an arrest warrant or drugs case to scare you.',
   fear: 'They will tell you to stay on the call and tell nobody.',
   isolation: 'They will ask for money into a "safe account" for verification.',
-  payment: 'They will push you to transfer fast before a fake warrant executes.',
+  payment:
+    'They will push you to transfer fast before a fake warrant executes.',
 };
 
 const TACTIC_HUMAN_LABELS: Record<TacticCategory, string> = {
@@ -368,6 +379,9 @@ const TACTIC_HUMAN_LABELS: Record<TacticCategory, string> = {
   PAYMENT: 'Asking for money or "verification" transfer',
 };
 
+/**
+ * Computes an instant rule-based scam analysis locally from the transcript.
+ */
 export function analyzeLocally(transcript: string): AnalysisResult {
   const clean = transcript.trim();
   if (!clean) {
@@ -376,8 +390,7 @@ export function analyzeLocally(transcript: string): AnalysisResult {
       stage: 'approach',
       tacticsDetected: [],
       nextMove: 'Listening carefully. Keep the caller on speakerphone.',
-      counterLine:
-        'I will call the official helpline back myself. Goodbye.',
+      counterLine: 'I will call the official helpline back myself. Goodbye.',
       verdict: 'unclear',
       calmMessage:
         'Take a slow breath. You are safe, and you can hang up at any time.',
@@ -465,6 +478,9 @@ export const STAGE_ORDER: Readonly<Record<ScamStage, number>> = {
   payment: 4,
 };
 
+/**
+ * Merges instant local analysis with an AI result, preferring whichever stage is further along the scam script.
+ */
 export function mergeAnalysisResults(
   local: AnalysisResult,
   ai: AnalysisResult | null,
@@ -487,13 +503,19 @@ export function mergeAnalysisResults(
     pressureScore,
     stage,
     tacticsDetected:
-      ai.tacticsDetected.length > 0 ? ai.tacticsDetected : local.tacticsDetected,
+      ai.tacticsDetected.length > 0
+        ? ai.tacticsDetected
+        : local.tacticsDetected,
     nextMove,
     counterLine:
-      localIsFurther && pressureScore >= 70 ? local.counterLine : ai.counterLine,
+      localIsFurther && pressureScore >= 70
+        ? local.counterLine
+        : ai.counterLine,
     verdict,
     calmMessage:
-      localIsFurther && pressureScore >= 70 ? local.calmMessage : ai.calmMessage,
+      localIsFurther && pressureScore >= 70
+        ? local.calmMessage
+        : ai.calmMessage,
     ...(ai.detectedLanguage ? { detectedLanguage: ai.detectedLanguage } : {}),
   };
 }

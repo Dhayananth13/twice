@@ -20,7 +20,10 @@ export function BreakIsolationBar({
 }: BreakIsolationBarProps) {
   if (!contact) {
     return (
-      <section className="card isolation-card" aria-labelledby="isolation-heading">
+      <section
+        className="card isolation-card"
+        aria-labelledby="isolation-heading"
+      >
         <div className="isolation-row">
           <div>
             <h2 id="isolation-heading" className="card-title">
@@ -48,7 +51,10 @@ export function BreakIsolationBar({
   const telUrl = `tel:${normalizePhoneForTel(contact.phone)}`;
 
   return (
-    <section className="card isolation-card" aria-labelledby="isolation-heading">
+    <section
+      className="card isolation-card"
+      aria-labelledby="isolation-heading"
+    >
       <div className="isolation-header">
         <h2 id="isolation-heading" className="card-title">
           Break the Isolation

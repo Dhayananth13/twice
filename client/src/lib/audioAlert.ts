@@ -1,7 +1,10 @@
 let audioCtx: AudioContext | null = null;
 
 export function triggerScamAlertFeedback(): void {
-  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+  if (
+    typeof navigator !== 'undefined' &&
+    typeof navigator.vibrate === 'function'
+  ) {
     try {
       navigator.vibrate([200, 100, 200]);
     } catch {

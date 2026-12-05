@@ -15,7 +15,8 @@ export async function fileToOptimizedDataUrl(file: File): Promise<string> {
         reject(new Error('Could not read the selected image.'));
       }
     };
-    reader.onerror = () => reject(new Error('Could not read the selected image.'));
+    reader.onerror = () =>
+      reject(new Error('Could not read the selected image.'));
     reader.readAsDataURL(file);
   });
 

@@ -2,12 +2,7 @@ import type { LanguageCode } from './languages.js';
 
 export type TacticCategory = 'AUTHORITY' | 'FEAR' | 'SECRECY' | 'PAYMENT';
 
-export type ScamStage =
-  | 'approach'
-  | 'trust'
-  | 'fear'
-  | 'isolation'
-  | 'payment';
+export type ScamStage = 'approach' | 'trust' | 'fear' | 'isolation' | 'payment';
 
 export type Verdict = 'scam' | 'suspicious' | 'unclear';
 
@@ -73,6 +68,7 @@ export const SCAM_STAGES: readonly {
   {
     id: 'payment',
     label: 'Payment',
-    description: 'Asks to transfer money for "verification" or a "safe account"',
+    description:
+      'Asks to transfer money for "verification" or a "safe account"',
   },
 ] as const;

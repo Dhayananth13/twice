@@ -56,20 +56,19 @@ export function buildWhatsAppAlertMessage(
   transcript: string,
 ): string {
   const lower = transcript.toLowerCase();
-  const claimedAuthority =
-    lower.includes('cbi')
-      ? 'CBI'
-      : lower.includes('police')
-        ? 'police'
-        : lower.includes('customs')
-          ? 'customs'
-          : lower.includes('rbi')
-            ? 'RBI'
-            : lower.includes('trai')
-              ? 'TRAI'
-              : lower.includes('court')
-                ? 'a court'
-                : 'an official agency';
+  const claimedAuthority = lower.includes('cbi')
+    ? 'CBI'
+    : lower.includes('police')
+      ? 'police'
+      : lower.includes('customs')
+        ? 'customs'
+        : lower.includes('rbi')
+          ? 'RBI'
+          : lower.includes('trai')
+            ? 'TRAI'
+            : lower.includes('court')
+              ? 'a court'
+              : 'an official agency';
 
   const details: string[] = [];
   if (

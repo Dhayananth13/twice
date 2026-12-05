@@ -20,10 +20,16 @@ const LANGUAGE_MAP = new Map<string, (typeof SUPPORTED_LANGUAGES)[number]>(
   SUPPORTED_LANGUAGES.map((lang) => [lang.code, lang]),
 );
 
+/**
+ * Type guard verifying whether an unknown value is a supported BCP-47 language code.
+ */
 export function isSupportedLanguageCode(value: unknown): value is LanguageCode {
   return typeof value === 'string' && LANGUAGE_MAP.has(value);
 }
 
+/**
+ * Returns metadata (code, English name, native script label) for a supported language.
+ */
 export function getLanguageInfo(code: LanguageCode) {
   return LANGUAGE_MAP.get(code) ?? SUPPORTED_LANGUAGES[0];
 }

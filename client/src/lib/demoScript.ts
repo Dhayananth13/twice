@@ -24,6 +24,7 @@ export const QUICK_FALLBACK_CHIPS: readonly {
   },
   {
     label: 'Says my parcel/Aadhaar is linked to a crime',
-    phrase: 'Customs police say my parcel and Aadhaar are linked to a crime with drugs.',
+    phrase:
+      'Customs police say my parcel and Aadhaar are linked to a crime with drugs.',
   },
 ];

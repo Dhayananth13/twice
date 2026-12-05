@@ -14,7 +14,11 @@ const VERDICT_LABEL: Record<Verdict, string> = {
   scam: 'High Risk — Scam',
 };
 
-function interpolateSegmentColor(index: number, total: number, isDanger: boolean): string {
+function interpolateSegmentColor(
+  index: number,
+  total: number,
+  isDanger: boolean,
+): string {
   if (isDanger) return '#FF5A5F';
   const ratio = index / Math.max(1, total - 1);
   if (ratio < 0.5) {
@@ -58,7 +62,8 @@ export function PressureGauge({
   const ringRadius = 26;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const confidenceOffset = ringCircumference * (1 - confidencePct / 100);
-  const stageOffset = ringCircumference * (1 - stageNumber / SCAM_STAGES.length);
+  const stageOffset =
+    ringCircumference * (1 - stageNumber / SCAM_STAGES.length);
 
   return (
     <section className="card" aria-labelledby="pressure-heading">
@@ -131,8 +136,17 @@ export function PressureGauge({
 
         <div className="stat-rings-row">
           <div className="stat-ring-card">
-            <svg className="mini-ring-svg" viewBox="0 0 68 68" aria-hidden="true">
-              <circle className="mini-ring-track" cx="34" cy="34" r={ringRadius} />
+            <svg
+              className="mini-ring-svg"
+              viewBox="0 0 68 68"
+              aria-hidden="true"
+            >
+              <circle
+                className="mini-ring-track"
+                cx="34"
+                cy="34"
+                r={ringRadius}
+              />
               <circle
                 className="mini-ring-fill"
                 cx="34"
@@ -155,8 +169,17 @@ export function PressureGauge({
           </div>
 
           <div className="stat-ring-card">
-            <svg className="mini-ring-svg" viewBox="0 0 68 68" aria-hidden="true">
-              <circle className="mini-ring-track" cx="34" cy="34" r={ringRadius} />
+            <svg
+              className="mini-ring-svg"
+              viewBox="0 0 68 68"
+              aria-hidden="true"
+            >
+              <circle
+                className="mini-ring-track"
+                cx="34"
+                cy="34"
+                r={ringRadius}
+              />
               <circle
                 className="mini-ring-fill"
                 cx="34"

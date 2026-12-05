@@ -5,6 +5,9 @@ interface RateBucket {
   resetAt: number;
 }
 
+/**
+ * Creates an in-memory fixed-window per-IP rate limiting Express middleware.
+ */
 export function createRateLimiter(options: {
   windowMs: number;
   maxRequests: number;

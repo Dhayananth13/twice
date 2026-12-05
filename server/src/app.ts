@@ -24,6 +24,9 @@ export interface CreateAppOptions {
   clientDistDir?: string;
 }
 
+/**
+ * Creates the configured Express application for /api routes and static frontend serving.
+ */
 export function createApp(options: CreateAppOptions = {}): Express {
   const app = express();
   const clientDistDir = options.clientDistDir ?? DEFAULT_CLIENT_DIST_DIR;
@@ -57,7 +60,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
       'type' in err &&
       err.type === 'entity.too.large'
     ) {
-      res.status(413).json({ error: 'Request payload is too large (max 6 MB).' });
+      res
+        .status(413)
+        .json({ error: 'Request payload is too large (max 6 MB).' });
       return;
     }
     next(err);

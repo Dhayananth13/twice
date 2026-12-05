@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { TrustedContact } from '@shared/types';
-import {
-  AFTER_CALL_SPEECH_SCRIPTS,
-  type LanguageCode,
-} from '../lib/languages';
+import { AFTER_CALL_SPEECH_SCRIPTS, type LanguageCode } from '../lib/languages';
 import { normalizePhoneForTel } from '../lib/trustedContact';
 import { buildUtteranceForLanguage } from '../lib/twiceSpeak';
 

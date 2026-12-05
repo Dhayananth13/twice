@@ -11,6 +11,7 @@ Put the caller on speakerphone and keep the phone near the screen. Twice listens
 ## The Problem
 
 Across India, organized scammers run a scripted **digital arrest** playbook:
+
 1. Impersonate **CBI, Police, Customs, RBI, or TRAI** over a phone or WhatsApp video call.
 2. Claim an Aadhaar card, SIM, or parcel is **"linked to a crime"** (often drugs or money laundering) and send fake arrest warrants on WhatsApp.
 3. Isolate the victim (**"stay on the call, do not tell your family"**) so nobody steps in with a reality check.
@@ -28,6 +29,7 @@ Elderly listeners panic and comply because they have no calm second opinion in t
 ## Unique Features
 
 ### 1. Live Listen Mode + "Their Next Move" Prediction
+
 - **Web Speech API (`en-IN`, continuous + interim)** captures what the caller on speakerphone is saying into a warm, easy-to-read live transcript.
 - **Instant Local Detector** highlights manipulation phrases inline in real time:
   - `AUTHORITY` (CBI, police, customs, RBI, court, officer)
@@ -35,19 +37,22 @@ Elderly listeners panic and comply because they have no calm second opinion in t
   - `SECRECY` (don't tell anyone, stay on the call, don't disconnect)
   - `PAYMENT` (transfer, verification amount, safe account, UPI, refundable)
 - **Animated Pressure Meter (`0–100`)** and **5-Stage Scam Script Progress Bar** (`Approach → Trust → Fear → Isolation → Payment`).
-- **"Their Next Move" Card** warns the user what the scammer is about to try next (e.g., *"Next they will probably: Ask for money into a 'safe account' for verification."*).
+- **"Their Next Move" Card** warns the user what the scammer is about to try next (e.g., _"Next they will probably: Ask for money into a 'safe account' for verification."_).
 - At **`pressureScore >= 70`**, a full-width red banner appears with a ready-to-read counter line, a soft alert chime, and gentle vibration.
 
 ### 2. "Let Twice speak" (Speak Out Loud to the Caller)
+
 - When a call looks `suspicious` or `scam`, a **"🔊 Let Twice speak for me"** button inside the red banner uses `speechSynthesis` (`en-IN` voice if available, rate `0.95`, volume `1`, firm calm tone) to firmly tell the caller on speakerphone that the call is being checked by a scam safety assistant and is ending now.
 - Automatically pauses live speech recognition while speaking so Twice doesn't transcribe its own voice, then resumes afterwards and prompts **"Now hang up. You did the right thing."**
 - Falls back to displaying the exact script in very large text (**"Read this out loud"**) when `speechSynthesis` isn't supported.
 
 ### 3. Break the Isolation
+
 - Save **one trusted person** (name + phone with country code) locally in `localStorage`.
 - An always-visible **"Bring {name} in"** button opens WhatsApp (`https://wa.me/...`) with a prefilled plain-English message generated from the live call analysis, alongside a one-tap **"Call {name}"** `tel:` link.
 
 ### 4. After the Call ("Hang up & stay safe")
+
 - Clear official Indian recovery & reporting links:
   - **Call `1930`** (National Cyber Crime Helpline) via `tel:1930`
   - **Report at `cybercrime.gov.in`**
@@ -55,6 +60,7 @@ Elderly listeners panic and comply because they have no calm second opinion in t
 - 3 grounding legal facts + a slow, calm **"Read aloud"** button powered by `speechSynthesis`.
 
 ### Always-Available Fallbacks
+
 - **Manual text box + 4 quick chips** when mic/Web Speech is unavailable or in noisy rooms.
 - **WhatsApp Warrant / Notice Screenshot Upload** analyzed multimodally by Gemini.
 - **Scripted "Demo call"** mode for reliable live demos without a microphone.
@@ -111,10 +117,12 @@ All fixed UI controls stay in clear English, while **Caller speaks** and **Help 
 ## Run Locally
 
 ### Prerequisites
+
 - Node.js `>= 20` (tested on Node `24.16.0`)
 - A Gemini API key from Google AI Studio (optional — local fallback works even without a key)
 
 ### Setup & Commands
+
 ```bash
 npm install
 cp .env.example .env
@@ -122,11 +130,13 @@ cp .env.example .env
 ```
 
 Start both client (`http://localhost:5173`) and Express API (`http://localhost:8080`):
+
 ```bash
 npm run dev
 ```
 
 Run tests, coverage, typecheck, and production build:
+
 ```bash
 npm test
 npm run test:coverage
@@ -136,14 +146,15 @@ npm start
 ```
 
 ### Coverage Summary (`npm run test:coverage`)
+
 `6` test files (`41` tests passing): unit tests (`detector`, `validation`, `trustedContact`, `languages`, `Let Twice speak`), API integration tests (`supertest`), React UI tests (`@testing-library/react` + `jsdom`), and accessibility audits (`vitest-axe`).
 
-| Scope | Statements / Lines | Branches | Functions |
-|---|---:|---:|---:|
-| **All files** | **72.88%** | **70.87%** | **75.00%** |
-| `shared/` | 96.31% | 87.57% | 100.00% |
-| `server/src/` | 72.07% | 48.64% | 66.66% |
-| `client/src/components/` | 71.69% | 78.50% | 68.18% |
+| Scope                    | Statements / Lines |   Branches |  Functions |
+| ------------------------ | -----------------: | ---------: | ---------: |
+| **All files**            |         **72.88%** | **70.87%** | **75.00%** |
+| `shared/`                |             96.31% |     87.57% |    100.00% |
+| `server/src/`            |             72.07% |     48.64% |     66.66% |
+| `client/src/components/` |             71.69% |     78.50% |     68.18% |
 
 ---
 

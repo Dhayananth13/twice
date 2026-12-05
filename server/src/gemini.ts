@@ -19,7 +19,7 @@ const SYSTEM_INSTRUCTION = [
   'The transcript may be in any Indian language, mixed language, or transliterated (such as Hinglish or Tanglish).',
   'Detect the digital arrest pattern in any language.',
   'Write nextMove, counterLine, calmMessage, and tacticsDetected in the requested replyLanguage, using simple everyday words with no technical or legal jargon.',
-  'Predict the scammer\'s next move in nextMove (max 15 words).',
+  "Predict the scammer's next move in nextMove (max 15 words).",
   'Keep stage and verdict as the exact English enum values.',
   'Set detectedLanguage to the short English name of the primary language spoken in the transcript (for example: "English", "Hindi", "Hinglish", "Tamil", "Telugu", "Kannada", "Malayalam", "Marathi", "Bengali", "Gujarati", "Punjabi", or "Urdu").',
   'Return strict JSON only matching the schema.',
@@ -81,7 +81,9 @@ const ANALYSIS_JSON_SCHEMA = {
   ],
 };
 
-function buildFallbackResponse(request: ValidatedAnalyzeRequest): AnalyzeApiResponse {
+function buildFallbackResponse(
+  request: ValidatedAnalyzeRequest,
+): AnalyzeApiResponse {
   if (!request.transcript && request.image) {
     return {
       pressureScore: 65,
@@ -115,6 +117,9 @@ function getClient(apiKey: string): GoogleGenAI {
   return cachedClient.client;
 }
 
+/**
+ * Analyzes a call transcript (and optional screenshot) with Gemini, falling back to the local detector on timeout or error.
+ */
 export async function analyzeWithGeminiOrFallback(
   request: ValidatedAnalyzeRequest,
 ): Promise<AnalyzeApiResponse> {

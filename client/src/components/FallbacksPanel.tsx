@@ -15,7 +15,7 @@ interface FallbacksPanelProps {
   isAnalyzingImage: boolean;
   micUnavailable: boolean;
   mode?: 'listen' | 'message';
-  autoFocus?: boolean;
+  focusOnMount?: boolean;
 }
 
 export function FallbacksPanel({
@@ -24,7 +24,7 @@ export function FallbacksPanel({
   isAnalyzingImage,
   micUnavailable,
   mode = 'listen',
-  autoFocus = false,
+  focusOnMount = false,
 }: FallbacksPanelProps) {
   const textareaId = useId();
   const fileId = useId();
@@ -34,10 +34,10 @@ export function FallbacksPanel({
   const [uploadError, setUploadError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (autoFocus) {
+    if (focusOnMount) {
       textareaRef.current?.focus();
     }
-  }, [autoFocus]);
+  }, [focusOnMount]);
 
   const handleSubmitText = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -89,7 +89,7 @@ export function FallbacksPanel({
               rows={4}
               value={typedText}
               onChange={(e) => setTypedText(e.target.value)}
-              placeholder='Paste message text or a suspicious link here...'
+              placeholder="Paste message text or a suspicious link here..."
             />
             <button type="submit" className="btn btn-primary btn-check-it">
               Check it

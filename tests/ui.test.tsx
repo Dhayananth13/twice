@@ -53,7 +53,11 @@ describe('Twice UI flows', () => {
       json: async () => ({
         pressureScore: 92,
         stage: 'payment',
-        tacticsDetected: ['Fake CBI authority', 'Secrecy', 'UPI payment demand'],
+        tacticsDetected: [
+          'Fake CBI authority',
+          'Secrecy',
+          'UPI payment demand',
+        ],
         nextMove: 'They will demand immediate payment.',
         counterLine: 'I am hanging up and calling 1930.',
         verdict: 'scam',
@@ -127,8 +131,9 @@ describe('Twice UI flows', () => {
       'href',
       expect.stringContaining('https://wa.me/919876543210?text='),
     );
-    expect(
-      screen.getByRole('link', { name: /call rohan/i }),
-    ).toHaveAttribute('href', 'tel:+919876543210');
+    expect(screen.getByRole('link', { name: /call rohan/i })).toHaveAttribute(
+      'href',
+      'tel:+919876543210',
+    );
   });
 });

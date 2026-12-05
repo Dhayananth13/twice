@@ -15,18 +15,19 @@ interface TrustedContactDialogProps {
   onClose: () => void;
 }
 
-export function TrustedContactDialog({
-  open,
+interface TrustedContactFormProps {
+  initialContact: TrustedContact | null;
+  onSave: (contact: TrustedContact) => void;
+  onClear: () => void;
+  onClose: () => void;
+}
+
+function TrustedContactForm({
   initialContact,
-  languagePrefs,
-  onChangeCallerLanguage,
-  onChangeReplyLanguage,
   onSave,
   onClear,
   onClose,
-}: TrustedContactDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const titleId = useId();
+}: TrustedContactFormProps) {
   const nameId = useId();
   const phoneId = useId();
   const phoneHintId = useId();
@@ -34,23 +35,6 @@ export function TrustedContactDialog({
   const [name, setName] = useState(initialContact?.name ?? '');
   const [phone, setPhone] = useState(initialContact?.phone ?? '+91');
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setName(initialContact?.name ?? '');
-    setPhone(initialContact?.phone ?? '+91');
-    setError(null);
-  }, [initialContact, open]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    if (open && !dialog.open) {
-      dialog.showModal();
-    } else if (!open && dialog.open) {
-      dialog.close();
-    }
-  }, [open]);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -72,6 +56,96 @@ export function TrustedContactDialog({
     onSave({ name: cleanName, phone: cleanPhone });
     onClose();
   };
+
+  return (
+    <form onSubmit={handleSubmit} className="dialog-form" noValidate>
+      <div className="field-group">
+        <label htmlFor={nameId} className="field-label">
+          Person&rsquo;s name
+        </label>
+        <input
+          id={nameId}
+          type="text"
+          className="field-input"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="e.g. Rohan"
+          autoComplete="name"
+          required
+        />
+      </div>
+
+      <div className="field-group">
+        <label htmlFor={phoneId} className="field-label">
+          Phone number (with country code)
+        </label>
+        <p id={phoneHintId} className="field-hint">
+          Include country code, e.g. +919876543210 for India. Saved only on this
+          device.
+        </p>
+        <input
+          id={phoneId}
+          type="tel"
+          className="field-input"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          aria-describedby={phoneHintId}
+          placeholder="+919876543210"
+          autoComplete="tel"
+          required
+        />
+      </div>
+
+      {error ? (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="dialog-actions">
+        <button type="submit" className="btn btn-primary">
+          Save trusted person
+        </button>
+        {initialContact ? (
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              onClear();
+              onClose();
+            }}
+          >
+            Remove saved person
+          </button>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+export function TrustedContactDialog({
+  open,
+  initialContact,
+  languagePrefs,
+  onChangeCallerLanguage,
+  onChangeReplyLanguage,
+  onSave,
+  onClear,
+  onClose,
+}: TrustedContactDialogProps) {
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (open && !dialog.open) {
+      dialog.showModal();
+    } else if (!open && dialog.open) {
+      dialog.close();
+    }
+  }, [open]);
 
   return (
     <dialog
@@ -112,68 +186,14 @@ export function TrustedContactDialog({
         alone.
       </p>
 
-      <form onSubmit={handleSubmit} className="dialog-form" noValidate>
-        <div className="field-group">
-          <label htmlFor={nameId} className="field-label">
-            Person&rsquo;s name
-          </label>
-          <input
-            id={nameId}
-            type="text"
-            className="field-input"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Rohan"
-            autoComplete="name"
-            required
-          />
-        </div>
-
-        <div className="field-group">
-          <label htmlFor={phoneId} className="field-label">
-            Phone number (with country code)
-          </label>
-          <p id={phoneHintId} className="field-hint">
-            Include country code, e.g. +919876543210 for India. Saved only on
-            this device.
-          </p>
-          <input
-            id={phoneId}
-            type="tel"
-            className="field-input"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            aria-describedby={phoneHintId}
-            placeholder="+919876543210"
-            autoComplete="tel"
-            required
-          />
-        </div>
-
-        {error ? (
-          <p className="field-error" role="alert">
-            {error}
-          </p>
-        ) : null}
-
-        <div className="dialog-actions">
-          <button type="submit" className="btn btn-primary">
-            Save trusted person
-          </button>
-          {initialContact ? (
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => {
-                onClear();
-                onClose();
-              }}
-            >
-              Remove saved person
-            </button>
-          ) : null}
-        </div>
-      </form>
+      {open ? (
+        <TrustedContactForm
+          initialContact={initialContact}
+          onSave={onSave}
+          onClear={onClear}
+          onClose={onClose}
+        />
+      ) : null}
     </dialog>
   );
 }

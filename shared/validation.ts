@@ -8,11 +8,7 @@ import type { AnalysisResult, ScamStage, Verdict } from './types.js';
 export const MAX_TRANSCRIPT_CHARS = 15_000;
 export const MAX_IMAGE_BASE64_CHARS = 5_600_000; // ~4 MB decoded binary
 
-const ALLOWED_IMAGE_MIMES = new Set([
-  'image/png',
-  'image/jpeg',
-  'image/webp',
-]);
+const ALLOWED_IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
 const VALID_STAGES = new Set<ScamStage>([
   'approach',
@@ -37,9 +33,11 @@ export interface ValidatedAnalyzeRequest {
 }
 
 export type RequestValidationResult =
-  | { ok: true; value: ValidatedAnalyzeRequest }
-  | { ok: false; error: string };
+  { ok: true; value: ValidatedAnalyzeRequest } | { ok: false; error: string };
 
+/**
+ * Parses and validates a base64 or data-URL image upload (PNG, JPEG, WebP under 4 MB).
+ */
 export function parseBase64Image(raw: string): ParsedImageInput | null {
   const trimmed = raw.trim();
   if (!trimmed || trimmed.length > MAX_IMAGE_BASE64_CHARS) {
@@ -76,6 +74,9 @@ export function parseBase64Image(raw: string): ParsedImageInput | null {
   return { mimeType, data };
 }
 
+/**
+ * Validates and normalizes an incoming POST /api/analyze request body.
+ */
 export function validateAnalyzeRequest(body: unknown): RequestValidationResult {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return { ok: false, error: 'Request body must be a JSON object.' };
@@ -159,6 +160,9 @@ function stripJsonCodeFence(text: string): string {
   return fenceMatch ? fenceMatch[1].trim() : trimmed;
 }
 
+/**
+ * Parses and validates a Gemini or API JSON payload into a safe AnalysisResult.
+ */
 export function parseAndValidateAnalysisResult(
   raw: unknown,
 ): AnalysisResult | null {
@@ -217,7 +221,8 @@ export function parseAndValidateAnalysisResult(
   }
 
   const detectedLanguage =
-    typeof record.detectedLanguage === 'string' && record.detectedLanguage.trim()
+    typeof record.detectedLanguage === 'string' &&
+    record.detectedLanguage.trim()
       ? record.detectedLanguage.trim().slice(0, 60)
       : undefined;
 

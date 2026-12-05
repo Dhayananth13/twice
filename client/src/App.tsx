@@ -30,7 +30,10 @@ import { AfterCallScreen } from './components/AfterCallScreen';
 import { BreakIsolationBar } from './components/BreakIsolationBar';
 import { FallbacksPanel } from './components/FallbacksPanel';
 import { LanguagePickers } from './components/LanguagePickers';
-import { LetTwiceSpeak, type TwiceSpeakState } from './components/LetTwiceSpeak';
+import {
+  LetTwiceSpeak,
+  type TwiceSpeakState,
+} from './components/LetTwiceSpeak';
 import { NextMoveCard } from './components/NextMoveCard';
 import { PressureGauge } from './components/PressureGauge';
 import { ScamScriptBar } from './components/ScamScriptBar';
@@ -64,7 +67,9 @@ export function App() {
     loadLanguagePreferences(),
   );
   const languagePrefsRef = useRef(languagePrefs);
-  languagePrefsRef.current = languagePrefs;
+  useEffect(() => {
+    languagePrefsRef.current = languagePrefs;
+  }, [languagePrefs]);
 
   const [aiSnapshot, setAiSnapshot] = useState<AiSnapshot | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -80,7 +85,9 @@ export function App() {
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const shouldKeepListeningRef = useRef(false);
   const isListeningRef = useRef(false);
-  isListeningRef.current = isListening;
+  useEffect(() => {
+    isListeningRef.current = isListening;
+  }, [isListening]);
   const wasListeningBeforeSpeakRef = useRef(false);
   const speakSessionRef = useRef(0);
   const demoTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -93,7 +100,10 @@ export function App() {
   const speechSupported = useMemo(() => isSpeechRecognitionSupported(), []);
 
   const combinedTranscript = useMemo(() => {
-    return [finalTranscript, interimTranscript].filter(Boolean).join(' ').trim();
+    return [finalTranscript, interimTranscript]
+      .filter(Boolean)
+      .join(' ')
+      .trim();
   }, [finalTranscript, interimTranscript]);
 
   const localAnalysis = useMemo(
@@ -118,7 +128,9 @@ export function App() {
     : 'fallback';
 
   const combinedTranscriptRef = useRef(combinedTranscript);
-  combinedTranscriptRef.current = combinedTranscript;
+  useEffect(() => {
+    combinedTranscriptRef.current = combinedTranscript;
+  }, [combinedTranscript]);
 
   const runServerAnalysis = useCallback(
     async (
@@ -557,7 +569,12 @@ export function App() {
         stopDemo(accumulated);
       }
     }, DEMO_STEP_MS);
-  }, [cancelTwiceSpeak, stopDemo, stopDemoTimerOnly, stopListeningHardwareOnly]);
+  }, [
+    cancelTwiceSpeak,
+    stopDemo,
+    stopDemoTimerOnly,
+    stopListeningHardwareOnly,
+  ]);
 
   const handleAddManualPhrase = useCallback(
     (phrase: string) => {
@@ -782,8 +799,8 @@ export function App() {
 
             <div className="reassurance-strip">
               <div className="reassurance-item">
-                <strong>No &ldquo;digital arrest&rdquo; exists</strong> in Indian
-                law.
+                <strong>No &ldquo;digital arrest&rdquo; exists</strong> in
+                Indian law.
               </div>
               <div className="reassurance-item">
                 <strong>Real police never ask for money</strong> on a phone or
@@ -798,7 +815,9 @@ export function App() {
             onStartNewCall={handleReset}
           />
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div
+            style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}
+          >
             <h1 className="visually-hidden">
               {analysisMode === 'message'
                 ? 'Twice Message and Screenshot Check'
@@ -808,7 +827,7 @@ export function App() {
             {analysisMode === 'message' ? (
               <FallbacksPanel
                 mode="message"
-                autoFocus
+                focusOnMount
                 onAddPhrase={handleAddManualPhrase}
                 onAnalyzeScreenshot={handleAnalyzeScreenshot}
                 isAnalyzingImage={isAnalyzingImage}

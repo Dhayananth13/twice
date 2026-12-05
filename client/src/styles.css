@@ -34,7 +34,11 @@ body {
   min-height: 100vh;
   position: relative;
   overflow-x: hidden;
-  background: radial-gradient(circle at 50% 0%, var(--bg-navy) 0%, var(--bg-deep) 72%);
+  background: radial-gradient(
+    circle at 50% 0%,
+    var(--bg-navy) 0%,
+    var(--bg-deep) 72%
+  );
   color: var(--text-primary);
   font-family:
     'Inter',
@@ -331,7 +335,12 @@ a {
   font-size: 1.22rem;
   font-weight: 700;
   border-radius: 999px;
-  background: linear-gradient(135deg, var(--sky) 0%, var(--mint) 65%, var(--lime) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--sky) 0%,
+    var(--mint) 65%,
+    var(--lime) 100%
+  );
   color: var(--bg-deep);
   box-shadow:
     0 12px 34px rgba(98, 158, 195, 0.42),
@@ -535,7 +544,9 @@ a {
 }
 
 .gauge-segment {
-  transition: fill 0.35s ease, opacity 0.35s ease;
+  transition:
+    fill 0.35s ease,
+    opacity 0.35s ease;
 }
 
 .gauge-center-number {
@@ -867,7 +878,12 @@ a {
   border-radius: 999px;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, var(--blue) 0%, var(--sky) 55%, var(--mint) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--blue) 0%,
+    var(--sky) 55%,
+    var(--mint) 100%
+  );
   color: var(--bg-deep);
   box-shadow: 0 0 26px rgba(98, 158, 195, 0.45);
 }
