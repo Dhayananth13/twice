@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import compression from 'compression';
 import express, {
   type Express,
   type NextFunction,
@@ -33,6 +34,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
+  app.use(compression());
 
   app.use((_req, res, next) => {
     res.setHeader(
@@ -113,13 +115,31 @@ export function createApp(options: CreateAppOptions = {}): Express {
   });
 
   if (fs.existsSync(clientDistDir)) {
-    app.use(express.static(clientDistDir));
+    app.use(
+      express.static(clientDistDir, {
+        setHeaders: (res, filePath) => {
+          const normalized = filePath.replace(/\\/g, '/');
+          if (normalized.includes('/assets/')) {
+            res.setHeader(
+              'Cache-Control',
+              'public, max-age=31536000, immutable',
+            );
+          } else if (
+            normalized.endsWith('/index.html') ||
+            normalized.endsWith('/sw.js')
+          ) {
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+        },
+      }),
+    );
 
     app.get('/{*splat}', (req, res, next) => {
       if (req.path.startsWith('/api/')) {
         next();
         return;
       }
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(clientDistDir, 'index.html'));
     });
   }

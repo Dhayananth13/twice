@@ -146,6 +146,19 @@ export function App() {
       const hasImage = Boolean(options?.image);
       if (!trimmed && !hasImage) return;
 
+      const callerLanguage =
+        options?.callerLanguageOverride ??
+        languagePrefsRef.current.callerLanguage;
+      const replyLanguage =
+        options?.replyLanguageOverride ??
+        languagePrefsRef.current.replyLanguage;
+      const requestKey = `${trimmed}::${replyLanguage}`;
+
+      // Never send the exact same transcript+language twice unless an image was attached.
+      if (!hasImage && requestKey === lastSentTranscriptRef.current) {
+        return;
+      }
+
       if (!options?.force && inFlightControllerRef.current) {
         return;
       }
@@ -158,17 +171,10 @@ export function App() {
       const controller = new AbortController();
       inFlightControllerRef.current = controller;
 
-      const callerLanguage =
-        options?.callerLanguageOverride ??
-        languagePrefsRef.current.callerLanguage;
-      const replyLanguage =
-        options?.replyLanguageOverride ??
-        languagePrefsRef.current.replyLanguage;
-
       const sessionAtStart = sessionIdRef.current;
       const myRequestId = ++requestIdRef.current;
       if (!hasImage) {
-        lastSentTranscriptRef.current = trimmed;
+        lastSentTranscriptRef.current = requestKey;
       }
       setIsAnalyzing(true);
 
@@ -196,6 +202,9 @@ export function App() {
           hasImage,
         });
       } catch (err) {
+        if (!hasImage && lastSentTranscriptRef.current === requestKey) {
+          lastSentTranscriptRef.current = '';
+        }
         if (err instanceof DOMException && err.name === 'AbortError') {
           return;
         }
@@ -216,12 +225,17 @@ export function App() {
 
     const intervalId = setInterval(() => {
       const current = combinedTranscriptRef.current.trim();
-      if (current && current !== lastSentTranscriptRef.current) {
+      const currentKey = `${current}::${languagePrefsRef.current.replyLanguage}`;
+      if (current && currentKey !== lastSentTranscriptRef.current) {
         void runServerAnalysis(current);
       }
     }, ANALYZE_INTERVAL_MS);
 
-    return () => clearInterval(intervalId);
+    return () => {
+      clearInterval(intervalId);
+      inFlightControllerRef.current?.abort();
+      inFlightControllerRef.current = null;
+    };
   }, [screen, runServerAnalysis]);
 
   const stopDemoTimerOnly = useCallback(() => {
