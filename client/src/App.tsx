@@ -14,9 +14,15 @@ import {
   loadTrustedContact,
   saveTrustedContact,
 } from './lib/trustedContact';
+import {
+  isSpeechSynthesisAvailable,
+  pickIndianEnglishVoice,
+  TWICE_SPEAK_SCRIPT,
+} from './lib/twiceSpeak';
 import { AfterCallScreen } from './components/AfterCallScreen';
 import { BreakIsolationBar } from './components/BreakIsolationBar';
 import { FallbacksPanel } from './components/FallbacksPanel';
+import { LetTwiceSpeak, type TwiceSpeakState } from './components/LetTwiceSpeak';
 import { NextMoveCard } from './components/NextMoveCard';
 import { PressureGauge } from './components/PressureGauge';
 import { ScamScriptBar } from './components/ScamScriptBar';
@@ -46,6 +52,8 @@ export function App() {
   const [aiSnapshot, setAiSnapshot] = useState<AiSnapshot | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isAnalyzingImage, setIsAnalyzingImage] = useState(false);
+  const [twiceSpeakState, setTwiceSpeakState] =
+    useState<TwiceSpeakState>('idle');
 
   const [trustedContact, setTrustedContact] = useState<TrustedContact | null>(
     () => loadTrustedContact(),
@@ -54,6 +62,10 @@ export function App() {
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const shouldKeepListeningRef = useRef(false);
+  const isListeningRef = useRef(false);
+  isListeningRef.current = isListening;
+  const wasListeningBeforeSpeakRef = useRef(false);
+  const speakSessionRef = useRef(0);
   const demoTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const alertFiredRef = useRef(false);
   const lastSentTranscriptRef = useRef('');
@@ -305,7 +317,81 @@ export function App() {
     }
   }, [stopDemoTimerOnly]);
 
+  const cancelTwiceSpeak = useCallback(() => {
+    speakSessionRef.current += 1;
+    if (isSpeechSynthesisAvailable()) {
+      window.speechSynthesis.cancel();
+    }
+    wasListeningBeforeSpeakRef.current = false;
+    setTwiceSpeakState('idle');
+  }, []);
+
+  const handleStartTwiceSpeak = useCallback(() => {
+    if (!isSpeechSynthesisAvailable()) {
+      setTwiceSpeakState('unsupported');
+      return;
+    }
+
+    const mySpeakSession = ++speakSessionRef.current;
+    window.speechSynthesis.cancel();
+
+    // Pause speech recognition so Twice never transcribes its own voice.
+    const shouldResumeMic = isListeningRef.current;
+    wasListeningBeforeSpeakRef.current = shouldResumeMic;
+    if (shouldResumeMic) {
+      stopListeningHardwareOnly();
+    }
+
+    const utterance = new SpeechSynthesisUtterance(TWICE_SPEAK_SCRIPT);
+    utterance.lang = 'en-IN';
+    utterance.rate = 0.95;
+    utterance.volume = 1;
+    utterance.pitch = 1;
+
+    const preferredVoice = pickIndianEnglishVoice(
+      window.speechSynthesis.getVoices(),
+    );
+    if (preferredVoice) {
+      utterance.voice = preferredVoice;
+    }
+
+    const resumeMicIfNeeded = () => {
+      if (wasListeningBeforeSpeakRef.current) {
+        wasListeningBeforeSpeakRef.current = false;
+        startRecognition();
+      }
+    };
+
+    utterance.onend = () => {
+      if (speakSessionRef.current !== mySpeakSession) return;
+      setTwiceSpeakState('finished');
+      resumeMicIfNeeded();
+    };
+
+    utterance.onerror = () => {
+      if (speakSessionRef.current !== mySpeakSession) return;
+      setTwiceSpeakState('idle');
+      resumeMicIfNeeded();
+    };
+
+    setTwiceSpeakState('speaking');
+    window.speechSynthesis.speak(utterance);
+  }, [startRecognition, stopListeningHardwareOnly]);
+
+  const handleStopTwiceSpeak = useCallback(() => {
+    speakSessionRef.current += 1;
+    if (isSpeechSynthesisAvailable()) {
+      window.speechSynthesis.cancel();
+    }
+    setTwiceSpeakState('idle');
+    if (wasListeningBeforeSpeakRef.current) {
+      wasListeningBeforeSpeakRef.current = false;
+      startRecognition();
+    }
+  }, [startRecognition]);
+
   const handleStartListenMode = useCallback(() => {
+    cancelTwiceSpeak();
     stopDemoTimerOnly();
     inFlightControllerRef.current?.abort();
     inFlightControllerRef.current = null;
@@ -321,9 +407,10 @@ export function App() {
         'Voice recognition is unavailable in this browser. Type what the caller is saying or tap the quick chips below.',
       );
     }
-  }, [speechSupported, startRecognition, stopDemoTimerOnly]);
+  }, [cancelTwiceSpeak, speechSupported, startRecognition, stopDemoTimerOnly]);
 
   const handleStartDemoCall = useCallback(() => {
+    cancelTwiceSpeak();
     stopListeningHardwareOnly();
     stopDemoTimerOnly();
     inFlightControllerRef.current?.abort();
@@ -356,7 +443,7 @@ export function App() {
         stopDemo(accumulated);
       }
     }, DEMO_STEP_MS);
-  }, [stopDemo, stopDemoTimerOnly, stopListeningHardwareOnly]);
+  }, [cancelTwiceSpeak, stopDemo, stopDemoTimerOnly, stopListeningHardwareOnly]);
 
   const handleAddManualPhrase = useCallback(
     (phrase: string) => {
@@ -386,14 +473,16 @@ export function App() {
   );
 
   const handleHangUpAndStaySafe = useCallback(() => {
+    cancelTwiceSpeak();
     stopListeningHardwareOnly();
     stopDemoTimerOnly();
     inFlightControllerRef.current?.abort();
     inFlightControllerRef.current = null;
     setScreen('after');
-  }, [stopDemoTimerOnly, stopListeningHardwareOnly]);
+  }, [cancelTwiceSpeak, stopDemoTimerOnly, stopListeningHardwareOnly]);
 
   const handleReset = useCallback(() => {
+    cancelTwiceSpeak();
     stopListeningHardwareOnly();
     stopDemoTimerOnly();
     inFlightControllerRef.current?.abort();
@@ -406,7 +495,7 @@ export function App() {
     setAiSnapshot(null);
     setMicMessage(null);
     setScreen('home');
-  }, [stopDemoTimerOnly, stopListeningHardwareOnly]);
+  }, [cancelTwiceSpeak, stopDemoTimerOnly, stopListeningHardwareOnly]);
 
   const handleSaveContact = useCallback((contact: TrustedContact) => {
     saveTrustedContact(contact);
@@ -429,13 +518,20 @@ export function App() {
 
   useEffect(() => {
     return () => {
+      cancelTwiceSpeak();
       stopListeningHardwareOnly();
       stopDemoTimerOnly();
       inFlightControllerRef.current?.abort();
     };
-  }, [stopDemoTimerOnly, stopListeningHardwareOnly]);
+  }, [cancelTwiceSpeak, stopDemoTimerOnly, stopListeningHardwareOnly]);
 
   const micUnavailable = !speechSupported || Boolean(micMessage);
+  const showAlertBanner =
+    activeAnalysis.verdict === 'scam' ||
+    activeAnalysis.verdict === 'suspicious' ||
+    activeAnalysis.pressureScore >= 70;
+  const isConfirmedScam =
+    activeAnalysis.verdict === 'scam' || activeAnalysis.pressureScore >= 70;
 
   return (
     <div className="app-shell">
@@ -537,10 +633,12 @@ export function App() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <h1 className="visually-hidden">Twice Live Call Shield</h1>
 
-            {activeAnalysis.pressureScore >= 70 ? (
+            {showAlertBanner ? (
               <div className="scam-banner" role="alert">
                 <p className="scam-banner-headline">
-                  This is a SCAM. Hang up now. You are not in trouble.
+                  {isConfirmedScam
+                    ? 'This is a SCAM. Hang up now. You are not in trouble.'
+                    : 'Suspicious call tactics spotted. You are not in trouble — you can end this call.'}
                 </p>
                 <div className="counter-line-box">
                   <span className="counter-line-label">
@@ -550,15 +648,25 @@ export function App() {
                     &ldquo;{activeAnalysis.counterLine}&rdquo;
                   </p>
                 </div>
-                <div>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={handleHangUpAndStaySafe}
-                  >
-                    Hang up &amp; stay safe
-                  </button>
-                </div>
+
+                <LetTwiceSpeak
+                  speakState={twiceSpeakState}
+                  onStartSpeak={handleStartTwiceSpeak}
+                  onStopSpeak={handleStopTwiceSpeak}
+                  onHangUp={handleHangUpAndStaySafe}
+                />
+
+                {twiceSpeakState !== 'finished' ? (
+                  <div>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={handleHangUpAndStaySafe}
+                    >
+                      Hang up &amp; stay safe
+                    </button>
+                  </div>
+                ) : null}
               </div>
             ) : null}
 
@@ -569,11 +677,13 @@ export function App() {
                   aria-hidden="true"
                 />
                 <span>
-                  {isDemoRunning
-                    ? 'Playing demo scam call…'
-                    : isListening
-                      ? 'Listening live (English - India)'
-                      : 'Microphone paused'}
+                  {twiceSpeakState === 'speaking'
+                    ? 'Mic paused while Twice speaks…'
+                    : isDemoRunning
+                      ? 'Playing demo scam call…'
+                      : isListening
+                        ? 'Listening live (English - India)'
+                        : 'Microphone paused'}
                 </span>
               </div>
 

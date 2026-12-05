@@ -25,7 +25,7 @@ Elderly listeners panic and comply because they have no calm second opinion in t
 
 ---
 
-## 3 Unique Features
+## Unique Features
 
 ### 1. Live Listen Mode + "Their Next Move" Prediction
 - **Web Speech API (`en-IN`, continuous + interim)** captures what the caller on speakerphone is saying into a warm, easy-to-read live transcript.
@@ -38,11 +38,16 @@ Elderly listeners panic and comply because they have no calm second opinion in t
 - **"Their Next Move" Card** warns the user what the scammer is about to try next (e.g., *"Next they will probably: Ask for money into a 'safe account' for verification."*).
 - At **`pressureScore >= 70`**, a full-width red banner appears with a ready-to-read counter line, a soft alert chime, and gentle vibration.
 
-### 2. Break the Isolation
+### 2. "Let Twice speak" (Speak Out Loud to the Caller)
+- When a call looks `suspicious` or `scam`, a **"🔊 Let Twice speak for me"** button inside the red banner uses `speechSynthesis` (`en-IN` voice if available, rate `0.95`, volume `1`, firm calm tone) to firmly tell the caller on speakerphone that the call is being checked by a scam safety assistant and is ending now.
+- Automatically pauses live speech recognition while speaking so Twice doesn't transcribe its own voice, then resumes afterwards and prompts **"Now hang up. You did the right thing."**
+- Falls back to displaying the exact script in very large text (**"Read this out loud"**) when `speechSynthesis` isn't supported.
+
+### 3. Break the Isolation
 - Save **one trusted person** (name + phone with country code) locally in `localStorage`.
 - An always-visible **"Bring {name} in"** button opens WhatsApp (`https://wa.me/...`) with a prefilled plain-English message generated from the live call analysis, alongside a one-tap **"Call {name}"** `tel:` link.
 
-### 3. After the Call ("Hang up & stay safe")
+### 4. After the Call ("Hang up & stay safe")
 - Clear official Indian recovery & reporting links:
   - **Call `1930`** (National Cyber Crime Helpline) via `tel:1930`
   - **Report at `cybercrime.gov.in`**

@@ -7,6 +7,7 @@ import {
 } from '../shared/detector.js';
 import type { AnalysisResult, TacticCategory } from '../shared/types.js';
 import { buildWhatsAppAlertMessage } from '../client/src/lib/trustedContact.js';
+import { TWICE_SPEAK_SCRIPT } from '../client/src/lib/twiceSpeak.js';
 
 describe('tokenizeTranscript', () => {
   it('highlights all four tactic categories inline while keeping original spacing', () => {
@@ -171,5 +172,14 @@ describe('buildWhatsAppAlertMessage', () => {
       "I'm on a call from someone claiming to be CBI. They want money and told me not to tell anyone. Please call me now.",
     );
     expect(msg.toLowerCase()).not.toContain('they they');
+  });
+});
+
+describe('TWICE_SPEAK_SCRIPT', () => {
+  it('uses truthful wording without claiming the call is recorded', () => {
+    expect(TWICE_SPEAK_SCRIPT).toBe(
+      'This call is being checked by a scam safety assistant. Real police, CBI and banks never ask for money on a call. This conversation is ending now, and this number is being reported to the cyber crime helpline 1930.',
+    );
+    expect(TWICE_SPEAK_SCRIPT.toLowerCase()).not.toContain('record');
   });
 });

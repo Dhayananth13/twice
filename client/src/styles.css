@@ -915,6 +915,119 @@ a {
   gap: 0.75rem;
 }
 
+/* Let Twice Speak */
+.speak-controls-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.speak-cta-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.btn-speak-for-me {
+  width: 100%;
+  min-height: 64px;
+  font-size: 1.15rem;
+  background: #fef3c7;
+  color: #451a03;
+  border-color: #fde68a;
+}
+
+.btn-speak-for-me:hover {
+  background: #fde68a;
+}
+
+.speak-helper {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #fee2e2;
+}
+
+.speaking-status-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  background: rgba(0, 0, 0, 0.34);
+  border: 2px solid #fde68a;
+  border-radius: 14px;
+  padding: 0.85rem 1rem;
+}
+
+.speaking-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-weight: 800;
+  color: #fef3c7;
+}
+
+.speaking-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #fde047;
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .speaking-dot {
+    animation: gentle-pulse 1.1s ease-in-out infinite;
+  }
+}
+
+.speak-stop-btn {
+  min-height: 56px;
+}
+
+.speak-finished-banner {
+  width: 100%;
+  background: rgba(6, 78, 59, 0.92);
+  border: 2px solid #86efac;
+  border-radius: 14px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.speak-finished-text {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.speak-fallback-box {
+  background: rgba(0, 0, 0, 0.36);
+  border: 2px solid #fde68a;
+  border-radius: 14px;
+  padding: 1rem;
+}
+
+.speak-fallback-label {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #fde68a;
+  margin-bottom: 0.45rem;
+}
+
+.speak-fallback-script {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.45;
+  color: #ffffff;
+}
+
 .visually-hidden:where(:not(:focus-within, :active)) {
   position: absolute !important;
   clip-path: inset(50%) !important;
