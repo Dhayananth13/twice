@@ -114,6 +114,15 @@ All fixed UI controls stay in clear English, while **Caller speaks** and **Help 
 
 ---
 
+## Security
+
+- **Server-side Gemini API key**: `GEMINI_API_KEY` is read exclusively by the Node/Express server and never exposed to the browser or committed to Git.
+- **Strict HTTP security headers**: `Content-Security-Policy` (`default-src 'self'`, `script-src 'self'` with no inline scripts, `connect-src 'self'`, `img-src 'self' data: blob:`), `Permissions-Policy: microphone=(self), camera=()`, `Strict-Transport-Security`, `Cross-Origin-Opener-Policy: same-origin`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Referrer-Policy: no-referrer`.
+- **Safe rendering & upload validation**: User transcripts and AI responses are rendered as React text nodes only (never `dangerouslySetInnerHTML`); screenshot uploads strictly allow `image/png`, `image/jpeg`, and `image/webp` within size limits, and `/api/analyze` enforces JSON size limits (`6 MB`) and per-IP rate limiting (`30 req/min`).
+- **Zero backend storage**: Call transcripts are never persisted on the server; trusted contacts and language settings stay in browser `localStorage`.
+
+---
+
 ## Run Locally
 
 ### Prerequisites

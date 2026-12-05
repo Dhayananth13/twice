@@ -17,12 +17,28 @@ describe('Express API routes', () => {
     }
   });
 
-  it('GET /api/health returns ok and geminiConfigured=false when key is unset', async () => {
+  it('GET /api/health returns ok, geminiConfigured=false, and strict security headers', async () => {
     const app = createApp();
     const res = await request(app).get('/api/health');
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ ok: true, geminiConfigured: false });
+    expect(res.headers['content-security-policy']).toContain(
+      "script-src 'self'",
+    );
+    expect(res.headers['content-security-policy']).toContain(
+      "connect-src 'self'",
+    );
+    expect(res.headers['content-security-policy']).toContain(
+      "img-src 'self' data: blob:",
+    );
+    expect(res.headers['permissions-policy']).toBe(
+      'microphone=(self), camera=()',
+    );
+    expect(res.headers['strict-transport-security']).toBe(
+      'max-age=31536000; includeSubDomains',
+    );
+    expect(res.headers['cross-origin-opener-policy']).toBe('same-origin');
   });
 
   it('POST /api/analyze with valid text returns valid fallback schema', async () => {

@@ -1,9 +1,13 @@
 const MAX_DIMENSION = 1400;
+const MAX_RAW_FILE_BYTES = 10 * 1024 * 1024;
 
 export async function fileToOptimizedDataUrl(file: File): Promise<string> {
   const allowed = ['image/png', 'image/jpeg', 'image/webp'];
   if (!allowed.includes(file.type)) {
     throw new Error('Please choose a PNG, JPEG, or WebP screenshot.');
+  }
+  if (file.size > MAX_RAW_FILE_BYTES) {
+    throw new Error('Screenshot file is too large (max 10 MB).');
   }
 
   const rawDataUrl = await new Promise<string>((resolve, reject) => {
